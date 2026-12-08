@@ -36,6 +36,7 @@ saved to the same place.
 | `keys.active_low`    | true    | true / false       | Pressed reads low |
 | `keys.pull`          | none    | up / down / none   | Internal pull resistor on the inputs |
 | `keys.debounce_ms`   | 5       | 0–50               | Time an input must be stable to count; with 0, noise on a pedal cable can play notes |
+| `keys.pins`          | see below | GPIOs 0–15, 19–22 | GPIO of each pedal from C to G', each once; see [hardware](hardware.md#wiring) |
 | `keys.alternative`   | chord   | chord / scale      | What both octave buttons switch to from normal mode: [chord or scale mode](playing.md#chord-mode); saved when switched by holding H |
 | `power.sleep_s`      | 600     | 0–7200             | Seconds without input before deep sleep (screen off, Pico stopped until a press); 0 never |
 | `power.battery`      | li-ion  | none / alkaline / nimh / li-ion | Battery type, for the charge shown on screen (li-ion also covers LiPo); `none` on a power supply |
@@ -46,6 +47,8 @@ saved to the same place.
 | `expression.invert`  | false   | true / false       | Reverse the pedal, if heel down sends 127 |
 | `expression.min`     | 4095    | 0–4095             | Lowest reading of the pedal's travel; learnt in config mode |
 | `expression.max`     | 0       | 0–4095             | Highest reading; `min` above `max` means not learnt yet |
+
+`keys.pins` defaults to `0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 22 21 20 19`.
 
 Octave `n` puts C on MIDI note `12 * (n + 1) + transpose`. Missing keys take
 the default.

@@ -63,6 +63,14 @@ static const field_t FIELDS[] = {
 
 #define FIELD_COUNT (sizeof(FIELDS) / sizeof(FIELDS[0]))
 
+// keys.pins: the GPIO of each pedal from C upwards, any order of these. E'
+// to G' are on KEY1 pins 07, 05, 03 and 01 (docs/hardware.md).
+static const uint8_t DEFAULT_KEY_PINS[KEY_COUNT] = {
+     0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, // C .. B
+    12, 13, 14, 15, 22, 21, 20, 19,                 // C' .. G'
+};
+#define KEY_PINS_MASK   0x0078FFFFu     // GP0-15, GP19-22
+
 // General MIDI programs, which the Yamaha MU5 plays from bank 0
 static const sound_t DEFAULT_SOUNDS[] = {
     { 0, 0,   1, "Grand Piano" },
@@ -106,6 +114,7 @@ void settings_defaults(settings_t *s) {
     for (size_t i = 0; i < FIELD_COUNT; i++) {
         set(s, &FIELDS[i], FIELDS[i].def);
     }
+    memcpy(s->keys_pins, DEFAULT_KEY_PINS, KEY_COUNT);
     s->sound_count = DEFAULT_SOUND_COUNT;
     memcpy(s->sounds, DEFAULT_SOUNDS, sizeof(DEFAULT_SOUNDS));
 }
@@ -155,19 +164,27 @@ static bool parse_value(const field_t *f, const char *v, size_t len, int *out) {
     return parse_int(v, len, out) && *out >= f->min && *out <= f->max;
 }
 
+// The integer in lo..hi at the start of *v, moving past it and its spaces
+static bool next_int(const char **v, size_t *len, int lo, int hi, int *out) {
+    size_t word = 0;
+    while (word < *len && !is_space((*v)[word])) word++;
+    if (!parse_int(*v, word, out) || *out < lo || *out > hi) {
+        return false;
+    }
+    while (word < *len && is_space((*v)[word])) word++;
+    *v += word;
+    *len -= word;
+    return true;
+}
+
 // "msb lsb program name", the name being the rest of the line
 static bool parse_sound(sound_t *out, const char *v, size_t len) {
     static const int16_t LO[3] = { 0, 0, 1 }, HI[3] = { 127, 127, 128 };
     int n[3];
     for (int i = 0; i < 3; i++) {
-        size_t word = 0;
-        while (word < len && !is_space(v[word])) word++;
-        if (!parse_int(v, word, &n[i]) || n[i] < LO[i] || n[i] > HI[i]) {
+        if (!next_int(&v, &len, LO[i], HI[i], &n[i])) {
             return false;
         }
-        while (word < len && is_space(v[word])) word++;
-        v += word;
-        len -= word;
     }
     if (len == 0 || len > SOUND_NAME_MAX) {
         return false;
@@ -177,6 +194,25 @@ static bool parse_sound(sound_t *out, const char *v, size_t len) {
     out->program = n[2];
     memset(out->name, 0, sizeof(out->name));
     memcpy(out->name, v, len);
+    return true;
+}
+
+// One GPIO per pedal, each pedal GPIO once
+static bool parse_pins(uint8_t out[KEY_COUNT], const char *v, size_t len) {
+    uint8_t pins[KEY_COUNT];
+    uint32_t used = 0;
+    for (int i = 0; i < KEY_COUNT; i++) {
+        int n;
+        if (!next_int(&v, &len, 0, 31, &n) || !(KEY_PINS_MASK >> n & 1) || used >> n & 1) {
+            return false;
+        }
+        used |= 1u << n;
+        pins[i] = n;
+    }
+    if (len) {
+        return false;
+    }
+    memcpy(out, pins, KEY_COUNT);
     return true;
 }
 
@@ -207,6 +243,10 @@ static void parse_line(settings_t *s, const char *line, size_t len, bool *own_so
         if (s->sound_count < SOUNDS_MAX) {
             s->sounds[s->sound_count++] = sound;
         }
+        return;
+    }
+    if (equals(k, k_end - k, "keys.pins")) {
+        parse_pins(s->keys_pins, v, v_end - v);
         return;
     }
     for (size_t i = 0; i < FIELD_COUNT; i++) {
@@ -296,6 +336,13 @@ size_t settings_format(const settings_t *s, char *out, size_t size) {
         pos = append(out, size, pos, value);
         pos = append(out, size, pos, "\n");
     }
+    pos = append(out, size, pos, "keys.pins =");
+    for (int i = 0; i < KEY_COUNT; i++) {
+        char num[8];
+        pos = append(out, size, pos, " ");
+        pos = append(out, size, pos, decimal(num, s->keys_pins[i]));
+    }
+    pos = append(out, size, pos, "\n");
     for (int i = 0; i < s->sound_count; i++) {
         const sound_t *snd = &s->sounds[i];
         char num[8];

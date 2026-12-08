@@ -24,7 +24,7 @@ the drawing modules also run in the display preview (`tools/preview`).
 
 | Module          | Core | Host | Does |
 |-----------------|------|------|------|
-| `board.h`       | –    |      | Pin map |
+| `board.h`       | –    |      | Pin map, but for the pedals (`keys.pins`) |
 | `input.c`       | 0    |      | GPIO setup, one read of all inputs, expression pedal ADC and probe |
 | `debounce.c`    | 0    | ✓    | Per-input debounce |
 | `midi.c`        | 0    |      | UART at 31250 baud, ring buffer drained by the TX interrupt |

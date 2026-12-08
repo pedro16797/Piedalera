@@ -30,13 +30,16 @@ pin and any even pin (ground).
 |-------|-----|------|-------|-----|------|-------|-----|------|
 | C   | 39 | GP0 | G    | 25 | GP7  | D'   | 11 | GP14 |
 | D♭  | 37 | GP1 | A♭   | 23 | GP8  | E'♭  | 09 | GP15 |
-| D   | 35 | GP2 | A    | 21 | GP9  | E'   | 01 | GP19 |
-| E♭  | 33 | GP3 | B♭   | 19 | GP10 | F'   | 03 | GP20 |
-| E   | 31 | GP4 | B    | 17 | GP11 | G'♭  | 05 | GP21 |
-| F   | 29 | GP5 | C'   | 15 | GP12 | G'   | 07 | GP22 |
+| D   | 35 | GP2 | A    | 21 | GP9  | E'   | 07 | GP22 |
+| E♭  | 33 | GP3 | B♭   | 19 | GP10 | F'   | 05 | GP21 |
+| E   | 31 | GP4 | B    | 17 | GP11 | G'♭  | 03 | GP20 |
+| F   | 29 | GP5 | C'   | 15 | GP12 | G'   | 01 | GP19 |
 | G♭  | 27 | GP6 | D'♭  | 13 | GP13 |      |    |      |
 
-E' to G' really are on pins 01, 03, 05, 07 in that order.
+Some older pedalboards wire E' to G' the other way round, on pins 01, 03,
+05 and 07; for them, end `keys.pins` in `19 20 21 22` (see
+[configuration](configuration.md)). `keys.pins` can match any other wiring
+of the 20 pedals too.
 
 ## Notes
 

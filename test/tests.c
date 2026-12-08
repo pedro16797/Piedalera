@@ -102,6 +102,8 @@ static void test_settings(void) {
     s.keys_active_low = false;
     s.octave_delay_ms = 800;
     s.power_battery = BATTERY_NIMH;
+    s.keys_pins[16] = 19;
+    s.keys_pins[19] = 22;
     settings_format(&s, out, sizeof(out));
     settings_t back;
     CHECK(settings_parse(&back, out, sizeof(out)));
@@ -137,6 +139,23 @@ static void test_settings(void) {
     CHECK(settings_parse(&s, limits, strlen(limits)));
     CHECK(s.display_height == d.display_height);
     CHECK(s.octave_delay_ms == d.octave_delay_ms);
+
+    // Pins: each pedal GPIO exactly once, else the default
+    const char *pins =
+        "# piedalera-config v1\n"
+        "keys.pins = 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 19 20 21 22\n";
+    CHECK(settings_parse(&s, pins, strlen(pins)));
+    CHECK(s.keys_pins[0] == 0 && s.keys_pins[16] == 19 && s.keys_pins[19] == 22);
+    const char *bad_pins[] = {
+        "# piedalera-config v1\nkeys.pins = 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 19 20 21\n",
+        "# piedalera-config v1\nkeys.pins = 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 19 20 21 22 0\n",
+        "# piedalera-config v1\nkeys.pins = 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 19 20 21 21\n",
+        "# piedalera-config v1\nkeys.pins = 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 19 20 21 16\n",
+    };
+    for (size_t i = 0; i < sizeof(bad_pins) / sizeof(bad_pins[0]); i++) {
+        CHECK(settings_parse(&s, bad_pins[i], strlen(bad_pins[i])));
+        CHECK(memcmp(s.keys_pins, d.keys_pins, KEY_COUNT) == 0);
+    }
 
     // Any sound line replaces the default list; bad ones are skipped, and
     // a choice past the end means the synth's own

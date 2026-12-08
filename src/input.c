@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "board.h"
 #include "hardware/adc.h"
 #include "input.h"
@@ -6,10 +8,14 @@
 #define PROBE_SETTLE_US    20   // an empty pin settles in a few us
 
 static uint32_t invert;
+static uint8_t pins[INPUT_COUNT];  // GPIO of each input bit
 
-void input_init(pull_t pull, bool active_low) {
+void input_init(const uint8_t key_pins[KEY_COUNT], pull_t pull, bool active_low) {
+    memcpy(pins, key_pins, KEY_COUNT);
+    pins[INPUT_OCT_UP] = PIN_OCT_UP;
+    pins[INPUT_OCT_DOWN] = PIN_OCT_DOWN;
     for (int i = 0; i < INPUT_COUNT; i++) {
-        uint pin = INPUT_PINS[i];
+        uint pin = pins[i];
         gpio_init(pin);
         gpio_set_dir(pin, GPIO_IN);
         gpio_set_pulls(pin, pull == PULL_UP, pull == PULL_DOWN);
@@ -22,8 +28,8 @@ void input_wake(bool on) {
     uint32_t edge = invert ? GPIO_IRQ_EDGE_FALL : GPIO_IRQ_EDGE_RISE;
     for (int i = 0; i < INPUT_COUNT; i++) {
         // Clear old edges first, or they would wake it straight away
-        gpio_acknowledge_irq(INPUT_PINS[i], edge);
-        gpio_set_dormant_irq_enabled(INPUT_PINS[i], edge, on);
+        gpio_acknowledge_irq(pins[i], edge);
+        gpio_set_dormant_irq_enabled(pins[i], edge, on);
     }
 }
 
@@ -32,7 +38,7 @@ uint32_t input_read(void) {
     uint32_t gpio = gpio_get_all() ^ invert;
     uint32_t bits = 0;
     for (int i = 0; i < INPUT_COUNT; i++) {
-        bits |= ((gpio >> INPUT_PINS[i]) & 1u) << i;
+        bits |= ((gpio >> pins[i]) & 1u) << i;
     }
     return bits;
 }

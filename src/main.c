@@ -263,7 +263,7 @@ static bool deep_sleep(void) {
 int main(void) {
     power_init();
     settings_load(&settings);
-    input_init(settings.keys_pull, settings.keys_active_low);
+    input_init(settings.keys_pins, settings.keys_pull, settings.keys_active_low);
     midi_init();
     app_init(&settings);
 
