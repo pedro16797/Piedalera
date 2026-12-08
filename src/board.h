@@ -4,8 +4,6 @@
 #include "hardware/i2c.h"
 #include "hardware/uart.h"
 
-#include "input.h"
-
 // MIDI out: UART0 TX at 31250 baud
 #define MIDI_UART       uart0
 #define MIDI_BAUD       31250
@@ -29,9 +27,4 @@
 // Settings text in the second to last flash sector, see docs/configuration.md
 #define CONFIG_FLASH_OFFSET (PICO_FLASH_SIZE_BYTES - 2 * 4096)
 
-// GPIO of each input bit (see input.h): keys from C upwards, then octave
-static const uint INPUT_PINS[INPUT_COUNT] = {
-     0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, // C .. B
-    12, 13, 14, 15, 19, 20, 21, 22,                 // C' .. G'
-    PIN_OCT_UP, PIN_OCT_DOWN,
-};
+// The pedals' GPIOs are a setting, keys.pins (settings.c)

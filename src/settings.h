@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "input.h"
+
 #define SOUNDS_MAX      32
 #define SOUND_NAME_MAX  15
 
@@ -36,6 +38,7 @@ typedef struct {
     uint8_t keys_pull;          // pull_t
     uint8_t keys_debounce_ms;
     uint8_t keys_alternative;   // 0 chord, 1 scale
+    uint8_t keys_pins[KEY_COUNT];   // GPIO of each pedal from C upwards
     uint16_t power_sleep_s;     // 0: never
     uint8_t power_battery;      // battery_t
     uint8_t power_cells;

@@ -151,6 +151,13 @@ static void config_battery_page(ui_state_t *st, uint32_t t) {
     st->battery_level = battery_level(BATTERY_LIION, 1, 3820);
 }
 
+// Charging: the widest voltage, 4.44 V, still fits left of the column
+static void config_battery_charging(ui_state_t *st, uint32_t t) {
+    config_battery_page(st, t);
+    st->battery_mv = 4440;
+    st->battery_level = 255;
+}
+
 static void config_brightness(ui_state_t *st, uint32_t t) {
     config_title(st, t);
     st->keys = KEY(2);
@@ -300,6 +307,7 @@ static const scene_t SCENES[] = {
     { "config",            0,    0,  config_title, NULL },
     { "config-battery",    4000, 5,  config_battery, NULL },
     { "config-battery-page", 0,  0,  config_battery_page, NULL },
+    { "config-battery-charging", 0, 0, config_battery_charging, NULL },
     { "config-brightness", 0,    0,  config_brightness, NULL },
     { "config-velocity",   0,    0,  config_velocity, NULL },
     { "config-transpose",  0,    0,  config_transpose, NULL },

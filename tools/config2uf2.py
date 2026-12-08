@@ -65,6 +65,12 @@ SCHEMA = {
     "expression.max":     (0, 4095),
 }
 
+# "keys.pins = ..." lists the GPIO of each pedal from C upwards: any order of
+# the ones the board wires to the pedal connector
+PINS_KEY = "keys.pins"
+KEY_PINS = set(range(16)) | {19, 20, 21, 22}
+KEY_COUNT = 20
+
 # "sound = msb lsb program name" lines, any number up to SOUNDS_MAX
 SOUND_KEY = "sound"
 SOUNDS_MAX = 32
@@ -83,6 +89,9 @@ def parse(path):
             key, value = (s.strip() for s in line.split("=", 1))
             if key == SOUND_KEY:
                 sounds.append(check_sound(value, f"{path}:{lineno}"))
+                continue
+            if key == PINS_KEY:
+                values[key] = check_pins(value, f"{path}:{lineno}")
                 continue
             if key not in SCHEMA:
                 raise ValueError(f"{path}:{lineno}: unknown key '{key}'")
@@ -109,6 +118,17 @@ def check_sound(value, where):
     if len(name) > SOUND_NAME_MAX or not all(" " <= c <= "~" for c in name):
         raise ValueError(f"{where}: name must be at most {SOUND_NAME_MAX} plain ASCII characters")
     return f"{msb} {lsb} {program} {name}"
+
+
+def check_pins(value, where):
+    try:
+        pins = [int(p) for p in value.split()]
+    except ValueError:
+        raise ValueError(f"{where}: {PINS_KEY} must be GPIO numbers") from None
+    if len(pins) != KEY_COUNT or set(pins) != KEY_PINS:
+        raise ValueError(f"{where}: {PINS_KEY} must list GPIOs 0-15 and 19-22, "
+                         "each once, from C upwards")
+    return " ".join(map(str, pins))
 
 
 def check(key, value, where):

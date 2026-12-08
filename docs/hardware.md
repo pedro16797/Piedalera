@@ -30,13 +30,16 @@ pin and any even pin (ground).
 |-------|-----|------|-------|-----|------|-------|-----|------|
 | C   | 39 | GP0 | G    | 25 | GP7  | D'   | 11 | GP14 |
 | D♭  | 37 | GP1 | A♭   | 23 | GP8  | E'♭  | 09 | GP15 |
-| D   | 35 | GP2 | A    | 21 | GP9  | E'   | 01 | GP19 |
-| E♭  | 33 | GP3 | B♭   | 19 | GP10 | F'   | 03 | GP20 |
-| E   | 31 | GP4 | B    | 17 | GP11 | G'♭  | 05 | GP21 |
-| F   | 29 | GP5 | C'   | 15 | GP12 | G'   | 07 | GP22 |
+| D   | 35 | GP2 | A    | 21 | GP9  | E'   | 07 | GP22 |
+| E♭  | 33 | GP3 | B♭   | 19 | GP10 | F'   | 05 | GP21 |
+| E   | 31 | GP4 | B    | 17 | GP11 | G'♭  | 03 | GP20 |
+| F   | 29 | GP5 | C'   | 15 | GP12 | G'   | 01 | GP19 |
 | G♭  | 27 | GP6 | D'♭  | 13 | GP13 |      |    |      |
 
-E' to G' really are on pins 01, 03, 05, 07 in that order.
+Some older pedalboards wire E' to G' the other way round, on pins 01, 03,
+05 and 07; for them, end `keys.pins` in `19 20 21 22` (see
+[configuration](configuration.md)). `keys.pins` can match any other wiring
+of the 20 pedals too.
 
 ## Notes
 
@@ -50,8 +53,10 @@ E' to G' really are on pins 01, 03, 05, 07 in that order.
   module's USB socket, also while playing. The DW01A cuts the load at about
   2.4 V; the firmware warns long before. A switch between OUT+ and PWR1
   stops the ~1 mA drain in storage and still lets it charge. While charging,
-  the battery page shows the charging voltage. The display gets the cell
-  voltage directly, so check it still lights near 3.3 V.
+  the battery page shows the charging voltage. The module's output is the
+  cell's voltage, never 5 V; without a cell it pulses, so the board reads
+  its peaks (up to ~4.5 V) and a multimeter their average. The display gets
+  the cell voltage directly, so check it still lights near 3.3 V.
 - MIDI goes out on UART0 TX (GP16). There is no MIDI in: GP17, UART0's RX,
   is the octave up button.
 - All four boards (Pico, Pico W, Pico 2, Pico 2 W) share this pin map. On a

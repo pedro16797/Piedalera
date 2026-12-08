@@ -68,6 +68,7 @@ like the firmware. What each setting does: [configuration](configuration.md).
 | The synth plays nothing | The MIDI cable must go from the pedalboard's MIDI OUT to the synth's MIDI IN, and `midi.channel` must match the synth. |
 | The screen is dark | It only gets power from the power supply, not from the Pico's USB. |
 | Always the same sound, whatever the synth is set to | Pick `Synth's own` with G/A in config mode (`midi.sound = 0`). |
+| The top pedals (E' to G') play each other's notes | Set `keys.pins` for your pedalboard's wiring (see [hardware](hardware.md#wiring)). |
 | A pedal plays twice, or notes sound on their own | Raise `keys.debounce_ms` (5 is the default), or use D'/E' in config mode. |
 
 Next: [what each pedal does](playing.md).
