@@ -53,8 +53,10 @@ of the 20 pedals too.
   module's USB socket, also while playing. The DW01A cuts the load at about
   2.4 V; the firmware warns long before. A switch between OUT+ and PWR1
   stops the ~1 mA drain in storage and still lets it charge. While charging,
-  the battery page shows the charging voltage. The display gets the cell
-  voltage directly, so check it still lights near 3.3 V.
+  the battery page shows the charging voltage. The module's output is the
+  cell's voltage, never 5 V; without a cell it pulses, so the board reads
+  its peaks (up to ~4.5 V) and a multimeter their average. The display gets
+  the cell voltage directly, so check it still lights near 3.3 V.
 - MIDI goes out on UART0 TX (GP16). There is no MIDI in: GP17, UART0's RX,
   is the octave up button.
 - All four boards (Pico, Pico W, Pico 2, Pico 2 W) share this pin map. On a
