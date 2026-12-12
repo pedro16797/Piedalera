@@ -9,15 +9,16 @@ pedalboard goes into deep sleep (see `display.dim_s`, `display.off_s` and
 `power.battery` set, the charge shows in the bottom right corner, with `!`
 when nearly empty, or a lightning bolt on USB power.
 
+When transposed (B/C' in config mode), the key that C plays is underlined
+below the keyboard: a line under D means +2. With
+`display.transpose = number` the bottom line shows `Oct 3 Tr+2` instead.
+
 ## Normal mode
 
 Each pedal plays its note (C is MIDI 48 at octave 3).
 
 ![Normal mode](images/keys-normal.png)
 
-- **Transposed** (B/C' in config mode), the key that C plays is underlined
-  below the keyboard in every mode; with `display.transpose = number` the
-  octave line shows e.g. `Oct 3 Tr+2` instead.
 - **One octave button:** octave up or down; hold to repeat.
 - **Both briefly:** chord mode on or off, or scale mode if that was last
   used (see `keys.alternative`).
@@ -72,7 +73,7 @@ hold on or off. The screen shows the scale, e.g. `D Dorian`.
 | E / F | Velocity (1–127) |
 | E + F held | [Expression pedal](#expression-pedal) on or off |
 | G / A | MIDI channel (1–16), to match the synth |
-| B / C' | Transpose, `Transp.` (−12 to +12) |
+| B / C' | [Transpose](#playing), `Transp.` (−12 to +12) |
 | D' / E' | Debounce, ms (0–50): raise it if pedals play twice or notes sound on their own |
 | F' | Battery voltage, type and charge, or `External power` (with `power.battery` set) |
 | G' held | USB flash mode, to install new firmware |
