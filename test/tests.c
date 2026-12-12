@@ -26,13 +26,15 @@ static int failures;
     } \
 } while (0)
 
-// Fake MIDI: records messages as "on 48 95", "off 48", "cc 123 0", "pc 0"
+// Fake MIDI: records messages as "on 48 95", "off 48", "cc 123 0", all on
+// channel
 
 static char sent[64][24];
 static int sent_count;
+static uint8_t channel;
 
 static char *next_slot(uint8_t ch) {
-    CHECK(ch == 0);
+    CHECK(ch == channel);
     CHECK(sent_count < 64);
     return sent[sent_count < 63 ? sent_count++ : 63];
 }
@@ -47,10 +49,6 @@ void midi_note_off(uint8_t ch, uint8_t note) {
 
 void midi_cc(uint8_t ch, uint8_t cc, uint8_t value) {
     snprintf(next_slot(ch), sizeof(sent[0]), "cc %d %d", cc, value);
-}
-
-void midi_program(uint8_t ch, uint8_t program) {
-    snprintf(next_slot(ch), sizeof(sent[0]), "pc %d", program);
 }
 
 static void clear_sent(void) {
@@ -156,28 +154,6 @@ static void test_settings(void) {
         CHECK(settings_parse(&s, bad_pins[i], strlen(bad_pins[i])));
         CHECK(memcmp(s.keys_pins, d.keys_pins, KEY_COUNT) == 0);
     }
-
-    // Any sound line replaces the default list; bad ones are skipped, and
-    // a choice past the end means the synth's own
-    const char *sounds =
-        "# piedalera-config v1\n"
-        "midi.sound = 3\n"
-        "sound = 0 0 34 Fingered Bass   # comment\n"
-        "sound = 0 0 129 Too High\n"
-        "sound = 0 0 1\n"
-        "sound = 0 0 1 Name Much Too Long\n"
-        "sound = 64 3  12  Bells  &  more\n";
-    CHECK(settings_parse(&s, sounds, strlen(sounds)));
-    CHECK(s.sound_count == 2 && s.midi_sound == 0);
-    CHECK(s.sounds[0].msb == 0 && s.sounds[0].program == 34);
-    CHECK(strcmp(s.sounds[0].name, "Fingered Bass") == 0);
-    CHECK(s.sounds[1].msb == 64 && s.sounds[1].lsb == 3 && s.sounds[1].program == 12);
-    CHECK(strcmp(s.sounds[1].name, "Bells  &  more") == 0);
-    s.midi_sound = 2;
-    settings_format(&s, out, sizeof(out));
-    CHECK(strstr(out, "\nsound = 64 3 12 Bells  &  more\n"));
-    CHECK(settings_parse(&back, out, sizeof(out)));
-    CHECK(memcmp(&s, &back, sizeof(s)) == 0);
 
     // Erased flash
     char erased[16];
@@ -463,10 +439,6 @@ static void test_app(void) {
     settings_defaults(&s);
     clear_sent();
     memset(&in, 0, sizeof(in));
-    s.midi_sound = 6;                       // a chosen sound follows the panic
-    app_init(&s);
-    EXPECT("cc 123 0", "cc 120 0", "cc 0 0", "cc 32 0", "pc 19");
-    s.midi_sound = 0;                       // the synth's own: nothing more
     app_init(&s);
     EXPECT("cc 123 0", "cc 120 0");
 
@@ -486,32 +458,32 @@ static void test_app(void) {
     EXPECT("cc 123 0", "cc 120 0");         // entering it silences the synth
     tick(0, 1100);
 
-    // E: velocity down, auto-repeat after 200 ms then every 50 ms
+    // E: the first press only shows velocity; held, it steps down after
+    // 200 ms then every 50 ms, and on its page a tap steps too
     uint32_t e = INPUT_BIT(4);
     tick(e, 2000);
-    CHECK(s.midi_velocity == 94);
-    tick(e, 2199);
-    CHECK(s.midi_velocity == 94);
-    tick(e, 2200);
-    tick(e, 2250);
-    CHECK(s.midi_velocity == 92);
-    tick(0, 2300);
-
-    // G: the synth's own sound already, nothing sent; A picks the first
-    // of the list, G goes back without sending
-    tick(INPUT_BIT(7), 2400);
-    EXPECT_NONE();
-    tick(0, 2410);
-    tick(INPUT_BIT(9), 2420);
-    EXPECT("cc 0 0", "cc 32 0", "pc 0");
     app_ui_state(&ui);
-    CHECK(ui.msg == CONFIG_MSG_SOUND && ui.msg_value == 1);
-    CHECK(strcmp(ui.sound, "Grand Piano") == 0 && ui.sound_count == 12);
-    tick(0, 2430);
-    tick(INPUT_BIT(7), 2440);
-    tick(0, 2450);
-    CHECK(s.midi_sound == 0);
+    CHECK(ui.msg == CONFIG_MSG_VELOCITY && ui.msg_value == 95 && s.midi_velocity == 95);
+    tick(e, 2199);
+    CHECK(s.midi_velocity == 95);
+    tick(e, 2200);
+    CHECK(s.midi_velocity == 94);
+    tick(e, 2250);
+    CHECK(s.midi_velocity == 93);
+    tick(0, 2300);
+    tick(e, 2310);
+    tick(0, 2320);
+    CHECK(s.midi_velocity == 92);
+
+    // G shows the channel, A and G then step it; nothing is sent
+    for (uint32_t t = 2400, i = 0; i < 4; i++, t += 20) {
+        tick(INPUT_BIT(i == 0 || i == 3 ? 7 : 9), t);
+        tick(0, t + 10);
+    }
+    app_ui_state(&ui);
+    CHECK(ui.msg == CONFIG_MSG_CHANNEL && ui.msg_value == 2 && s.midi_channel == 2);
     EXPECT_NONE();
+    channel = 1;
 
     // Transpose clamps at +12
     for (int i = 0; i < 20; i++) {
@@ -532,7 +504,7 @@ static void test_app(void) {
     CHECK(app_save_due(4010));
     CHECK(!app_save_due(4011));
 
-    // Keys play again, with the new transpose and velocity
+    // Keys play again, with the new channel, transpose and velocity
     clear_sent();
     tick(INPUT_BIT(0), 5000);
     EXPECT("on 60 92");
@@ -553,9 +525,11 @@ static void test_app(void) {
     tick(0, 13100);
     tick(INPUT_BIT(16), 13200);
     tick(0, 13300);
-    CHECK(s.keys_debounce_ms == 6);
     app_ui_state(&ui);
-    CHECK(ui.msg == CONFIG_MSG_DEBOUNCE && ui.msg_value == 6);
+    CHECK(ui.msg == CONFIG_MSG_DEBOUNCE && ui.msg_value == 5);
+    tick(INPUT_BIT(16), 13350);
+    tick(0, 13360);
+    CHECK(s.keys_debounce_ms == 6);
     tick(INPUT_BIT(14), 13400);
     tick(INPUT_BIT(14), 13900);             // first repeat after 500 ms
     tick(0, 13910);
@@ -572,9 +546,9 @@ static void test_app(void) {
     tick(0, 16900);
     app_ui_state(&ui);
     CHECK(ui.config && ui.msg == CONFIG_MSG_TITLE && ui.progress == 0);
-    tick(INPUT_BIT(16), 17000);             // and back to debounce
+    tick(INPUT_BIT(16), 17000);             // and back to debounce, unchanged
     tick(0, 17100);
-    CHECK(s.keys_debounce_ms == 5);
+    CHECK(s.keys_debounce_ms == 4);
     app_ui_state(&ui);
     CHECK(ui.msg == CONFIG_MSG_DEBOUNCE);
     // A G' tap goes back to the map from a setting, and leaves from the map
@@ -614,6 +588,7 @@ static void test_app(void) {
     tick(0, 23100);                         // stays put until the reboot
     CHECK(app_bootsel());
     CHECK(app_idle_ms(23600) == 500);       // since G' was released
+    channel = 0;
 }
 
 // Display

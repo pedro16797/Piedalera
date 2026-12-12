@@ -10,7 +10,7 @@ typedef enum {
     CONFIG_MSG_TITLE,
     CONFIG_MSG_BRIGHTNESS,
     CONFIG_MSG_VELOCITY,
-    CONFIG_MSG_SOUND,
+    CONFIG_MSG_CHANNEL,
     CONFIG_MSG_TRANSPOSE,
     CONFIG_MSG_DEBOUNCE,
     CONFIG_MSG_BOOTSEL,
@@ -45,7 +45,8 @@ typedef enum {
 #define CONFIG_IDLE_MS          3000
 #define CONFIG_IDLE_BORDER_MS   1000
 
-// Function keys adjust settings while held; any other key leaves on release
+// Function keys show a setting, then step it on each tap or while held; any
+// other key leaves on release
 void config_mode_enter(settings_t *s);
 
 config_result_t config_mode_update(const input_state_t *in, uint32_t now_ms);

@@ -23,7 +23,6 @@
 void midi_note_on(uint8_t ch, uint8_t note, uint8_t velocity) { (void)ch; (void)note; (void)velocity; }
 void midi_note_off(uint8_t ch, uint8_t note) { (void)ch; (void)note; }
 void midi_cc(uint8_t ch, uint8_t cc, uint8_t value) { (void)ch; (void)cc; (void)value; }
-void midi_program(uint8_t ch, uint8_t program) { (void)ch; (void)program; }
 
 // Scenes
 
@@ -195,16 +194,13 @@ static void config_transpose_slide(ui_state_t *st, uint32_t t) {
     st->keys = t / 300 % 4 < 2 ? KEY(12) : KEY(11);
 }
 
-// Sounds stepped through from the synth's own: the longest names fit
-static void config_sound(ui_state_t *st, uint32_t t) {
-    static const char *const NAMES[] = { "", "Grand Piano", "Tubular Bells", "Church Organ 3" };
+// Channel stepped up to 10 and back: the bar spans 1 to 16
+static void config_channel(ui_state_t *st, uint32_t t) {
+    static const uint8_t STEPS[] = { 9, 10, 9 };
     config_title(st, t);
-    int n = (t / 600) % 4;
-    st->keys = KEY(9);
-    st->msg = CONFIG_MSG_SOUND;
-    st->msg_value = n;
-    st->sound_count = 12;
-    strcpy(st->sound, NAMES[n]);
+    st->keys = t / 400 % 3 < 2 ? KEY(9) : KEY(7);
+    st->msg = CONFIG_MSG_CHANNEL;
+    st->msg_value = STEPS[(t / 400) % 3];
 }
 
 static void config_debounce(ui_state_t *st, uint32_t t) {
@@ -313,7 +309,7 @@ static const scene_t SCENES[] = {
     { "config-transpose",  0,    0,  config_transpose, NULL },
     { "config-velocity-slide", 1200, 40, config_velocity_slide, NULL },
     { "config-transpose-slide", 1200, 40, config_transpose_slide, NULL },
-    { "config-sound",      2400, 5,  config_sound, NULL },
+    { "config-channel",    1200, 40, config_channel, NULL },
     { "config-debounce",   0,    0,  config_debounce, NULL },
     { "config-expression", 2000, 5,  config_expression, NULL },
     { "config-expression-toggle", 2400, 5, config_expression_toggle, NULL },
@@ -532,6 +528,8 @@ static void write_diagrams(const char *dir) {
     st.root = -1;
     st.config = true;
     st.msg = CONFIG_MSG_TITLE;
+    st.battery = true;
+    st.battery_level = 255;
     ui_render(&g, &st, NULL, 0);
     snprintf(path, sizeof(path), "%s/keys-config.png", dir);
     frames_png(path, buf, 1, g.width, g.height);
