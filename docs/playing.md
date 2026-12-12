@@ -13,6 +13,8 @@ When transposed (B/C' in config mode), the key that C plays is underlined
 below the keyboard: a line under D means +2. With
 `display.transpose = number` the bottom line shows `Oct 3 Tr+2` instead.
 
+![Transposed by −5: G underlined, or Tr-5](images/screen-transpose.png)
+
 ## Normal mode
 
 Each pedal plays its note (C is MIDI 48 at octave 3).

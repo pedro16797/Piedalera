@@ -440,7 +440,7 @@ static void frames_png(const char *path, uint8_t *const *bufs, int n,
     free(rgb);
 }
 
-// Pedal diagrams for the docs, drawn like the display
+// Pedal diagrams and screenshots for the docs, drawn like the display
 
 #define KB_X ((128 - WIDGET_KEYS_WIDTH) / 2)
 #define DIAGRAM_KB_H 12
@@ -545,7 +545,19 @@ static void write_diagrams(const char *dir) {
     ui_render(&g, &st, NULL, 0);
     snprintf(path, sizeof(path), "%s/keys-config.png", dir);
     frames_png(path, buf, 1, g.width, g.height);
-    printf("%s: pedal diagrams\n", dir);
+
+    // Transposed by -5 in chord mode: underlined, then as a number
+    static gfx_t g2;
+    gfx_init(&g2, 128, 32);
+    uint8_t *both[2] = { g.buf, g2.buf };
+    transpose(&st, 0);
+    st.transpose = -5;
+    ui_render(&g, &st, NULL, 0);
+    st.transpose_number = true;
+    ui_render(&g2, &st, NULL, 0);
+    snprintf(path, sizeof(path), "%s/screen-transpose.png", dir);
+    frames_png(path, both, 2, g.width, g.height);
+    printf("%s: pedal diagrams and screenshots\n", dir);
 }
 
 // HTML output: the template with the frames injected as hex strings
