@@ -100,9 +100,11 @@ static void test_settings(void) {
     s.keys_active_low = false;
     s.octave_delay_ms = 800;
     s.power_battery = BATTERY_NIMH;
+    s.display_transpose = 1;
     s.keys_pins[16] = 19;
     s.keys_pins[19] = 22;
     settings_format(&s, out, sizeof(out));
+    CHECK(strstr(out, "\ndisplay.transpose = number\n"));
     settings_t back;
     CHECK(settings_parse(&back, out, sizeof(out)));
     CHECK(memcmp(&s, &back, sizeof(s)) == 0);
@@ -944,6 +946,18 @@ static void test_ui(void) {
     int text = 0;
     for (int x = 0; x < 128; x++) text |= g.buf[2 * 128 + x] | g.buf[3 * 128 + x];
     CHECK(text);
+
+    // Transposed: the key C plays is underlined between the keyboard and
+    // the text, or "Oct 3 Tr-5" shows instead of "Octave: 3"
+    st = (ui_state_t){ .octave = 3, .root = -1, .transpose = -5 };
+    ui_render(&g, &st, NULL, 0);
+    int g_key = widget_key_x(kx, 7);
+    CHECK(pixel(&g, g_key + 2, 13) && !pixel(&g, g_key - 2, 13));
+    CHECK(!lit(&g, 0, 14, 128, 15));
+    CHECK(!lit(&g, 0, 12, 128, 13) && !lit(&g, 0, 15, 128, 24));
+    st.transpose_number = true;
+    ui_render(&g, &st, NULL, 0);
+    CHECK(!lit(&g, 0, 12, 128, 14) && lit(&g, 44, 24, 84, 32));
 
     // Config map and value screens draw something below the keyboard
     st = (ui_state_t){ .config = true, .msg = CONFIG_MSG_TITLE, .root = -1 };

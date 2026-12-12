@@ -15,6 +15,9 @@ Each pedal plays its note (C is MIDI 48 at octave 3).
 
 ![Normal mode](images/keys-normal.png)
 
+- **Transposed** (B/C' in config mode), the key that C plays is underlined
+  below the keyboard in every mode; with `display.transpose = number` the
+  octave line shows e.g. `Oct 3 Tr+2` instead.
 - **One octave button:** octave up or down; hold to repeat.
 - **Both briefly:** chord mode on or off, or scale mode if that was last
   used (see `keys.alternative`).

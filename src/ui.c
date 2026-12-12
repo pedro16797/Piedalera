@@ -10,7 +10,7 @@
 // Keyboard strip across the top of every screen
 #define KB_H        12
 #define KB_H_SMALL  8
-#define TEXT_Y      14
+#define TEXT_Y      15
 
 static const char *const NOTE_NAMES[12] = {
     "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B",
@@ -262,14 +262,30 @@ static void config_bootsel(gfx_t *g, const ui_state_t *st) {
     gfx_text_spaced(g, x + 3 * FLASH_ADVANCE + 3, y, "FLASH", 2, FLASH_ADVANCE);
 }
 
-// "Octave: n", the number sliding when it changes
+// Transposed: the key C plays underlined below the keyboard, between it
+// and the text
+static void transpose_key(gfx_t *g, const ui_state_t *st) {
+    int key = st->transpose > 0 ? st->transpose : 12 + st->transpose;
+    int x = widget_key_x(kb_x(g), key);
+    gfx_fill(g, x + 1, KB_H + 1, widget_key_width(key) - 2, 1, true);
+}
+
+// "Octave: n", the number sliding when it changes; "Oct n Tr+2" when
+// transposed with display.transpose = number
 static void octave_line(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t now) {
     int y = TEXT_Y + 9;
-    gfx_text(g, 0, y, "Octave: ");
+    bool number = st->transpose && st->transpose_number;
+    int x = number ? 5 * 8 : 9 * 8;
+    gfx_text(g, 0, y, number ? "Oct " : "Octave: ");
     if (a) {
-        slide_number(g, 9 * 8, y, 1, st->octave, a->octave_from, false, now - a->octave_at);
+        slide_number(g, x, y, 1, st->octave, a->octave_from, false, now - a->octave_at);
     } else {
-        slide_number(g, 9 * 8, y, 1, st->octave, st->octave, false, 0);
+        slide_number(g, x, y, 1, st->octave, st->octave, false, 0);
+    }
+    if (number) {
+        char text[8];
+        put_int(put_str(text, "Tr"), st->transpose, true);
+        gfx_text(g, x + 4, y, text);    // clear of HOLD even at -12
     }
 }
 
@@ -292,6 +308,9 @@ static void screen(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t 
     // The chord's root stands out from its other notes, also on hold
     uint32_t root = st->root >= 0 ? 1u << st->root : 0;
     widget_keyboard(g, kb_x(g), 0, KB_H, st->keys, st->marks, root);
+    if (st->transpose && !st->transpose_number) {
+        transpose_key(g, st);
+    }
 
     // Battery in the bottom right corner, inside the hold border; the "!"
     // doesn't blink here, so playing doesn't keep frames coming

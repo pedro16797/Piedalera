@@ -24,6 +24,7 @@ saved to the same place.
 | `display.splash`     | true    | true / false       | Play the start-up animation |
 | `display.dim_s`      | 60      | 0–3600             | Seconds without input before the screen dims; 0 never |
 | `display.off_s`      | 300     | 0–3600             | Seconds without input before the screen turns off; 0 never |
+| `display.transpose`  | key     | key / number       | How a [transposition](playing.md#normal-mode) shows while playing: the key C plays underlined, or `Tr+2` by the octave |
 | `midi.channel`       | 1       | 1–16               | MIDI channel; also set with G/A in config mode |
 | `midi.velocity`      | 95      | 1–127              | Note velocity |
 | `midi.transpose`     | 0       | −12–12             | Semitones added to every note |

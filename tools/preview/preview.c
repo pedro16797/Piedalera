@@ -100,6 +100,17 @@ static void scales_switch(ui_state_t *st, uint32_t t) {
     st->progress = 153;
 }
 
+// Transposed in chord mode with hold: C plays a D, a G below, then a C an
+// octave below; the key underlined, then as text
+static void transpose(ui_state_t *st, uint32_t t) {
+    static const int8_t STEPS[] = { 2, -5, -12 };
+    chord_hold(st, 1500);
+    st->battery = true;
+    st->battery_level = 200;
+    st->transpose = STEPS[t / 500 % 3];
+    st->transpose_number = t >= 1500;
+}
+
 // On batteries: the charge in the corner, in normal mode, then chord mode
 // with hold, nearly empty
 static void playing_battery(ui_state_t *st, uint32_t t) {
@@ -298,6 +309,7 @@ static const scene_t SCENES[] = {
     { "scales",            2000, 5,  scales, NULL },
     { "scales-pick",       2000, 5,  scales_pick, NULL },
     { "scales-switch",     0,    0,  scales_switch, NULL },
+    { "transpose",         3000, 2,  transpose, NULL },
     { "playing-battery",   3000, 2,  playing_battery, NULL },
     { "playing-usb",       1000, 2,  playing_usb, NULL },
     { "config",            0,    0,  config_title, NULL },

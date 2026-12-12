@@ -31,6 +31,8 @@ typedef struct {
     bool battery_external;  // running from USB or another supply instead
     bool expression;        // pedal enabled
     bool expression_ready;  // and its travel learnt
+    int8_t transpose;
+    bool transpose_number;  // as "Tr+2" by the octave, not under the keyboard
 } ui_state_t;
 
 // Transitions played over the snapshots, and when an input last changed

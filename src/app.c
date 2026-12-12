@@ -180,6 +180,8 @@ void app_ui_state(ui_state_t *out) {
     out->config = config;
     out->brightness = settings->display_brightness;
     out->progress = progress;
+    out->transpose = settings->midi_transpose;
+    out->transpose_number = settings->display_transpose;
     out->expression = settings->expression_enabled;
     out->expression_ready = expression_ready(settings);
     if (settings->power_battery != BATTERY_NONE && battery_mv) {
