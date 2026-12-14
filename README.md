@@ -51,3 +51,10 @@ push to `master`; tagging `v*` publishes a release.
 | `legacy/` | Original MicroPython firmware |
 
 Plans are in the [roadmap](docs/roadmap.md).
+
+## Licence
+
+- Firmware, tools and docs: [MIT](LICENSE).
+- Board design in `hardware/`: [CERN-OHL-P-2.0](hardware/LICENSE).
+- `src/font8x8.h` (MicroPython, MIT) and `pico_sdk_import.cmake` (Raspberry
+  Pi, BSD-3-Clause) keep their own terms.
