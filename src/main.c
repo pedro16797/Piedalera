@@ -14,6 +14,7 @@
 #include "settings.h"
 #include "splash.h"
 #include "ui.h"
+#include "usb.h"
 
 #define SCAN_PERIOD_US      1000
 #define FRAME_PERIOD_US     16667   // 60 fps cap
@@ -28,6 +29,7 @@
 #define SLEEP_RETRY_MS      1000
 #define WATCHDOG_MS         3000    // longer than any wait, e.g. a flash save
 #define CORE1_STALL_MS      2000    // core 1 silent this long: let it reset
+#define USB_POLL_US         1000
 
 static settings_t settings;
 
@@ -42,6 +44,7 @@ static uint32_t ui_shown;   // last ui_version sent to the display
 static volatile bool park_requested;    // core 0 wants to stop the clocks
 static volatile bool parked;            // core 1 is idle for it
 static volatile uint32_t core1_beats;   // core 1 loop count, for the watchdog
+static volatile bool disk_wanted;       // settings saved, the drive may open
 
 static void publish_ui(const ui_state_t *st) {
     uint32_t irq = spin_lock_blocking(lock);
@@ -57,7 +60,15 @@ static void request_save(const settings_t *s) {
     spin_unlock(lock, irq);
 }
 
-// Core 1: display and flash writes, neither of which may delay core 0
+// Until the next frame, keeping USB going
+static void wait_frame(absolute_time_t next) {
+    while (!time_reached(next)) {
+        usb_poll(to_ms_since_boot(get_absolute_time()));
+        sleep_until(absolute_time_min(next, make_timeout_time_us(USB_POLL_US)));
+    }
+}
+
+// Core 1: display, flash writes and USB, none of which may delay core 0
 static void core1_main(void) {
     static gfx_t gfx;
     ui_state_t st;
@@ -78,6 +89,7 @@ static void core1_main(void) {
     int splash_frame = -1;
 
     gfx_init(&gfx, settings.display_width, settings.display_height);
+    usb_init();
     absolute_time_t next = get_absolute_time();
 
     while (true) {
@@ -107,6 +119,12 @@ static void core1_main(void) {
             saves_done++;
             spin_unlock(lock, irq);
         }
+        // The drive shows the settings as saved, read back here on core 1
+        if (disk_wanted && usb_host() && !usb_opened()) {
+            static settings_t stored;
+            settings_load(&stored);
+            usb_open(&stored);
+        }
         if (fresh) {
             ui_anim_update(&anim, &st, now);
             woken &= ui_idle_ms(&anim, now) != 0;
@@ -131,13 +149,13 @@ static void core1_main(void) {
         display_poll();
         if (!display_ok()) {
             if ((int32_t)(now - retry_at) < 0) {
-                sleep_until(next);
+                wait_frame(next);
                 continue;
             }
             retry_at = now + DISPLAY_RETRY_MS;
             uint8_t c = sent_contrast >= 0 ? sent_contrast : settings.display_brightness;
             if (!display_init(settings.display_height, settings.display_col_offset, c)) {
-                sleep_until(next);
+                wait_frame(next);
                 continue;
             }
             redraw = true;
@@ -156,7 +174,7 @@ static void core1_main(void) {
                     splash_frame = t / SPLASH_FRAME_MS;
                     display_send(&gfx, st.brightness);
                 }
-                sleep_until(next);
+                wait_frame(next);
                 continue;
             }
             splash = false;
@@ -165,9 +183,11 @@ static void core1_main(void) {
 
         // Without input for a while the screen dims, then sleeps; any input
         // changes the snapshot and wakes it. Out of deep sleep it stays off
-        // until then, as noise on an input can wake the Pico too.
-        uint32_t idle = ui_idle_ms(&anim, now);
-        bool off = woken || (settings.display_off_s && idle >= settings.display_off_s * 1000u);
+        // until then, as noise on an input can wake the Pico too. Plugged
+        // into a computer, it stays on.
+        uint32_t idle = st.usb ? 0 : ui_idle_ms(&anim, now);
+        bool off = !st.usb && (woken ||
+                               (settings.display_off_s && idle >= settings.display_off_s * 1000u));
         bool dim = settings.display_dim_s && idle >= settings.display_dim_s * 1000u;
         uint8_t contrast = dim ? st.brightness / DIM_DIVISOR : st.brightness;
         if (off != asleep) {
@@ -176,7 +196,7 @@ static void core1_main(void) {
             redraw = true;
         }
         if (asleep) {
-            sleep_until(next);
+            wait_frame(next);
             continue;
         }
 
@@ -192,7 +212,7 @@ static void core1_main(void) {
             ui_shown = seen;
             spin_unlock(lock, irq);
         }
-        sleep_until(next);
+        wait_frame(next);
     }
 }
 
@@ -259,6 +279,41 @@ static bool deep_sleep(void) {
     return ok;
 }
 
+// Plugged into a computer: playing stops and the drive opens once pending
+// changes are saved. Unplugged, a saved edit takes effect by restarting.
+static void update_usb(void) {
+    static bool connected;
+    bool host = usb_host();
+    if (host && !connected) {
+        connected = true;
+        app_usb(UI_USB_CONNECTED, 0);
+        save_and_wait();
+        disk_wanted = true;
+        return;
+    }
+    if (!connected) {
+        return;
+    }
+    int line;
+    bool saved;
+    uint8_t state = usb_status(&line, &saved);
+    if (host) {
+        if (usb_opened()) {
+            app_usb(state, line);
+        }
+        return;
+    }
+    if (saved) {
+        watchdog_reboot(0, 0, 0);
+        while (true) {
+            tight_loop_contents();
+        }
+    }
+    connected = false;
+    disk_wanted = false;
+    app_usb(UI_USB_NONE, 0);
+}
+
 // Core 0: inputs, note logic and MIDI, every millisecond
 int main(void) {
     power_init();
@@ -290,6 +345,7 @@ int main(void) {
         next = delayed_by_us(next, SCAN_PERIOD_US);
         uint32_t now = to_ms_since_boot(get_absolute_time());
 
+        update_usb();
         input_state_t in = debounce_update(&debounce, input_read(), now,
                                            settings.keys_debounce_ms);
         app_update(&in, now);
@@ -306,7 +362,7 @@ int main(void) {
         // After power.sleep_s without input, sleep until the next press. The
         // timer stood still meanwhile, so give the waking press a moment to
         // show before sleeping again.
-        if (settings.power_sleep_s && (int32_t)(now - retry_at) >= 0 &&
+        if (!disk_wanted && settings.power_sleep_s && (int32_t)(now - retry_at) >= 0 &&
             app_idle_ms(now) >= settings.power_sleep_s * 1000u) {
             retry_at = now + (deep_sleep() ? WAKE_GRACE_MS : SLEEP_RETRY_MS);
             next = get_absolute_time();

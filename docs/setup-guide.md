@@ -52,19 +52,17 @@ a modified build. No need to open it.
 
 ## 4. Change settings (optional)
 
-Download `piedalera.ini` and `config2uf2.py` from the release into one
-folder, edit the numbers after the `=` signs in `piedalera.ini` with a plain
-text editor, then run `config2uf2.py` (it needs
-[Python 3](https://www.python.org/downloads/); double-click it on Windows,
-"Open With → Python Launcher" on macOS, `python3 config2uf2.py` on Linux).
-It creates a `piedalera-<board>-config.uf2` for each board; install yours
-like the firmware. What each setting does: [configuration](configuration.md).
+Plug the pedalboard into the computer: a drive called **PIEDALERA**
+appears. Open `SETTINGS.TXT` on it with a plain text editor, change the
+values after the `=` signs, save, and unplug the pedalboard. Details and
+what each setting does: [configuration](configuration.md).
 
 ## Troubleshooting
 
 | Problem | Try this |
 |---------|----------|
 | No drive appears | Try another USB cable; hold BOOTSEL *before* plugging in. |
+| The screen shows `NOT SAVED` | Fix the line it names in `SETTINGS.TXT` and save again; `No SETTINGS.TXT` means the file was renamed or deleted. |
 | The synth plays nothing | The MIDI cable must go from the pedalboard's MIDI OUT to the synth's MIDI IN, and the channel (G/A in config mode, or `midi.channel`) must match the synth. |
 | The screen is dark | It only gets power from the power supply, not from the Pico's USB. |
 | The top pedals (E' to G') play each other's notes | Set `keys.pins` for your pedalboard's wiring (see [hardware](hardware.md#wiring)). |

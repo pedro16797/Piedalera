@@ -111,6 +111,13 @@ static void transpose(ui_state_t *st, uint32_t t) {
     st->transpose_number = t >= 1500;
 }
 
+// Plugged into a computer: connected, a bad line, then saved
+static void usb(ui_state_t *st, uint32_t t) {
+    base(st);
+    st->usb = t < 1000 ? UI_USB_CONNECTED : t < 2000 ? UI_USB_ERROR : UI_USB_SAVED;
+    st->usb_line = 12;
+}
+
 // On batteries: the charge in the corner, in normal mode, then chord mode
 // with hold, nearly empty
 static void playing_battery(ui_state_t *st, uint32_t t) {
@@ -312,6 +319,7 @@ static const scene_t SCENES[] = {
     { "transpose",         3000, 2,  transpose, NULL },
     { "playing-battery",   3000, 2,  playing_battery, NULL },
     { "playing-usb",       1000, 2,  playing_usb, NULL },
+    { "usb",               3000, 1,  usb, NULL },
     { "config",            0,    0,  config_title, NULL },
     { "config-battery",    4000, 5,  config_battery, NULL },
     { "config-battery-page", 0,  0,  config_battery_page, NULL },
@@ -557,6 +565,18 @@ static void write_diagrams(const char *dir) {
     ui_render(&g2, &st, NULL, 0);
     snprintf(path, sizeof(path), "%s/screen-transpose.png", dir);
     frames_png(path, both, 2, g.width, g.height);
+
+    // Plugged into a computer: connected, a bad line, saved
+    static gfx_t g3;
+    gfx_init(&g3, 128, 32);
+    uint8_t *three[3] = { g.buf, g2.buf, g3.buf };
+    gfx_t *gs[3] = { &g, &g2, &g3 };
+    for (int i = 0; i < 3; i++) {
+        usb(&st, i * 1000);
+        ui_render(gs[i], &st, NULL, 0);
+    }
+    snprintf(path, sizeof(path), "%s/screen-usb.png", dir);
+    frames_png(path, three, 3, g.width, g.height);
     printf("%s: pedal diagrams and screenshots\n", dir);
 }
 

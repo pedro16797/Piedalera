@@ -20,6 +20,7 @@ add_executable(tests
     ${SRC}/settings.c
     ${SRC}/splash.c
     ${SRC}/ui.c
+    ${SRC}/usb_disk.c
     ${SRC}/widgets.c
 )
 target_include_directories(tests PRIVATE ${SRC})

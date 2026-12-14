@@ -1,7 +1,29 @@
 # Configuration
 
-Settings are plain text stored in their own flash sector, so they can be
-changed without rebuilding the firmware. Edit
+Settings are plain text. To change them, plug the pedalboard into a
+computer with a USB data cable:
+
+1. The screen shows `CONNECTED` and a drive called **PIEDALERA** appears,
+   with `SETTINGS.TXT` on it. The pedalboard doesn't play meanwhile.
+2. Open `SETTINGS.TXT` in a plain text editor (Notepad, TextEdit), change
+   the values after the `=` signs and save.
+3. The screen shows `SAVED`, or `NOT SAVED` with the line to fix: an
+   unknown key, a value out of range, or a line that is neither a setting,
+   a `#` comment nor blank. The file isn't saved until every line is right.
+
+   ![CONNECTED, NOT SAVED, SAVED](images/screen-usb.png)
+4. Unplug the pedalboard (eject the drive first). It restarts with the new
+   settings.
+
+The file always holds the current settings, including what was changed on
+the pedalboard (config mode, octave, chord or mode). Firmware updates keep
+them. The screen needs the power supply connected, as it doesn't run from
+the Pico's USB.
+
+### Settings file to install
+
+For a first install, or to reset everything, settings can also be installed
+like firmware (see the [setup guide](setup-guide.md)). Edit
 [`config/piedalera.ini`](../config/piedalera.ini) and convert it:
 
 ```sh
@@ -10,10 +32,7 @@ python3 tools/config2uf2.py --board pico config/piedalera.ini piedalera-config.u
 
 `--board` is `pico`, `pico_w`, `pico2` or `pico2_w`; without arguments it
 converts the `piedalera.ini` next to it for every board. It rejects unknown
-keys and values out of range. Install the UF2 like firmware (see the
-[setup guide](setup-guide.md)); it only replaces the settings, and firmware
-updates keep them. Changes made on the pedalboard (config mode, octave, chord or mode) are
-saved to the same place.
+keys and values out of range.
 
 | Key                  | Default | Range              | Meaning |
 |----------------------|---------|--------------------|---------|
@@ -57,7 +76,7 @@ The expression pedal's travel (`min` and `max`) is learnt in config mode:
 after turning it on there, push it from heel to toe while its page shows.
 It sends nothing until it is learnt, so a pedal enabled here needs one
 visit to config mode: move it on the map and its page opens. Turning it off
-in config mode forgets the travel, and so does installing a settings file,
+in config mode forgets the travel, and so does installing a settings UF2,
 unless the file carries the pedal's own `min` and `max`.
 
 ## Flash format

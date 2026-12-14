@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "splash.h"
 #include "ui.h"
+#include "usb_disk.h"
 #include "widgets.h"
 
 static int failures;
@@ -155,6 +156,21 @@ static void test_settings(void) {
     for (size_t i = 0; i < sizeof(bad_pins) / sizeof(bad_pins[0]); i++) {
         CHECK(settings_parse(&s, bad_pins[i], strlen(bad_pins[i])));
         CHECK(memcmp(s.keys_pins, d.keys_pins, KEY_COUNT) == 0);
+    }
+
+    // Checking points at the first bad line: a missing header, an unknown
+    // key, a bad value or a line that is neither a setting nor blank
+    CHECK(settings_check(out, strlen(out)) == 0);
+    CHECK(settings_check("midi.channel = 2\n", 17) == 1);
+    const char *checks[] = {
+        "# piedalera-config v1\n\n  # note\nmidi.channel = 2\nmidi.chanel = 2\n",
+        "# piedalera-config v1\r\nmidi.channel = 2\r\n \r\nmidi.channel = 17\r\n",
+        "# piedalera-config v1\nkeys.pull = up\nkeys.pull\n",
+        "# piedalera-config v1\nkeys.pins = 1 2 3\n",
+    };
+    const int bad_lines[] = { 5, 4, 3, 2 };
+    for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
+        CHECK(settings_check(checks[i], strlen(checks[i])) == bad_lines[i]);
     }
 
     // Erased flash
@@ -591,6 +607,33 @@ static void test_app(void) {
     CHECK(app_bootsel());
     CHECK(app_idle_ms(23600) == 500);       // since G' was released
     channel = 0;
+}
+
+// Plugged into a computer: silenced, pedals and config mode ignored, the
+// screen shows the drive's state; unplugged, it plays again
+static void test_usb(void) {
+    settings_defaults(&s);
+    memset(&in, 0, sizeof(in));
+    app_init(&s);
+    clear_sent();
+    ui_state_t ui;
+    tick(INPUT_BIT(0), 0);
+    EXPECT("on 48 95");
+    app_usb(UI_USB_CONNECTED, 0);
+    EXPECT("off 48", "cc 123 0", "cc 120 0");
+    tick(INPUT_BIT(0) | INPUT_BIT(2), 10);
+    const uint32_t both = INPUT_BIT(INPUT_OCT_UP) | INPUT_BIT(INPUT_OCT_DOWN);
+    for (uint32_t t = 100; t <= 1200; t += 10) tick(both, t);
+    EXPECT_NONE();
+    app_usb(UI_USB_ERROR, 7);
+    app_ui_state(&ui);
+    CHECK(ui.usb == UI_USB_ERROR && ui.usb_line == 7 && !ui.config && ui.progress == 0);
+    app_usb(UI_USB_NONE, 0);
+    tick(0, 1300);
+    tick(INPUT_BIT(4), 1400);
+    EXPECT("on 52 95");
+    app_ui_state(&ui);
+    CHECK(ui.usb == UI_USB_NONE && !ui.config);
 }
 
 // Display
@@ -1108,6 +1151,63 @@ static void test_splash(void) {
     }
 }
 
+// USB drive: SETTINGS.TXT reads back, and edits to it are checked
+
+static uint8_t disk[USB_DISK_SIZE];
+
+// SETTINGS.TXT's first cluster and size, from its directory entry
+static char *disk_file(uint32_t **size) {
+    uint8_t *e = disk + 2 * USB_DISK_SECTOR + 32;
+    CHECK(memcmp(e, "SETTINGSTXT", 11) == 0);
+    *size = (uint32_t *)(e + 28);
+    return (char *)disk + (6 + e[26] - 2) * USB_DISK_SECTOR;
+}
+
+static void test_usb_disk(void) {
+    settings_t s, back;
+    settings_defaults(&s);
+    s.midi_channel = 5;
+    s.expression_min = 300;
+    usb_disk_build(disk, &s);
+    CHECK(disk[510] == 0x55 && disk[511] == 0xAA);
+    CHECK(memcmp(disk + 43, "PIEDALERA  ", 11) == 0);
+    CHECK(usb_disk_settings(disk, &back) == 0);
+    CHECK(memcmp(&s, &back, sizeof(s)) == 0);
+
+    // The header comes first, then the help
+    uint32_t *size;
+    char *text = disk_file(&size);
+    CHECK(strncmp(text, "# piedalera-config v1\n# Change", 30) == 0);
+    CHECK(text[*size] == '\0' && strlen(text) == *size);
+
+    // Edited in place, also with Windows line ends
+    char *channel = strstr(text, "midi.channel = 5");
+    channel[15] = '9';
+    CHECK(usb_disk_settings(disk, &back) == 0 && back.midi_channel == 9);
+    channel[15] = 'x';
+    int line = 1;
+    for (char *p = text; p < channel; p++) line += *p == '\n';
+    CHECK(usb_disk_settings(disk, &back) == line);
+
+    // Rewritten elsewhere, over two clusters: the directory and FAT lead there
+    char *far = (char *)disk + 39 * USB_DISK_SECTOR;
+    int n = sprintf(far, "# piedalera-config v1\r\n# %0500d\r\nmidi.channel = 12\r\n", 0);
+    uint8_t *e = disk + 2 * USB_DISK_SECTOR + 32;
+    unsigned c = 39 - 6 + 2;                // odd: the high 12 bits of its pair
+    e[26] = c;
+    *size = n;
+    uint8_t *fat = disk + USB_DISK_SECTOR;
+    fat[c * 3 / 2] = (fat[c * 3 / 2] & 0x0F) | ((c + 1) & 0x0F) << 4;
+    fat[c * 3 / 2 + 1] = (c + 1) >> 4;
+    fat[(c + 1) * 3 / 2] = 0xFF;            // even: the low 12 bits, the end
+    fat[(c + 1) * 3 / 2 + 1] |= 0x0F;
+    CHECK(usb_disk_settings(disk, &back) == 0 && back.midi_channel == 12);
+
+    // Deleted
+    e[0] = 0xE5;
+    CHECK(usb_disk_settings(disk, &back) == -1);
+}
+
 int main(void) {
     test_settings();
     test_debounce();
@@ -1117,10 +1217,12 @@ int main(void) {
     test_scales();
     test_octave();
     test_app();
+    test_usb();
     test_switch();
     test_battery();
     test_expression();
     test_ui();
+    test_usb_disk();
     test_splash();
     if (failures) {
         printf("%d failure(s)\n", failures);

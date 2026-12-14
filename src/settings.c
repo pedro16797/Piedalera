@@ -179,7 +179,8 @@ static bool parse_pins(uint8_t out[KEY_COUNT], const char *v, size_t len) {
     return true;
 }
 
-static void parse_line(settings_t *s, const char *line, size_t len) {
+// False if the line is neither blank nor a known key with a valid value
+static bool parse_line(settings_t *s, const char *line, size_t len) {
     // Strip comments and surrounding spaces
     const char *hash = memchr(line, '#', len);
     if (hash) {
@@ -187,7 +188,8 @@ static void parse_line(settings_t *s, const char *line, size_t len) {
     }
     const char *eq = memchr(line, '=', len);
     if (!eq) {
-        return;
+        while (len && is_space(line[len - 1])) len--;
+        return len == 0;
     }
     const char *k = line, *k_end = eq;
     const char *v = eq + 1, *v_end = line + len;
@@ -197,17 +199,51 @@ static void parse_line(settings_t *s, const char *line, size_t len) {
     while (v_end > v && is_space(v_end[-1])) v_end--;
 
     if (equals(k, k_end - k, "keys.pins")) {
-        parse_pins(s->keys_pins, v, v_end - v);
-        return;
+        return parse_pins(s->keys_pins, v, v_end - v);
     }
     for (size_t i = 0; i < FIELD_COUNT; i++) {
         int value;
-        if (equals(k, k_end - k, FIELDS[i].name) &&
-            parse_value(&FIELDS[i], v, v_end - v, &value)) {
+        if (equals(k, k_end - k, FIELDS[i].name)) {
+            if (!parse_value(&FIELDS[i], v, v_end - v, &value)) {
+                return false;
+            }
             set(s, &FIELDS[i], value);
-            return;
+            return true;
         }
     }
+    return false;
+}
+
+// Parses lines into s up to the first bad one; its number from 1, or 0
+static int first_bad_line(settings_t *s, const char *text, size_t len) {
+    int n = 1;
+    for (size_t pos = 0; pos < len; n++) {
+        const char *nl = memchr(text + pos, '\n', len - pos);
+        size_t line_len = nl ? (size_t)(nl - text) - pos : len - pos;
+        if (!parse_line(s, text + pos, line_len)) {
+            return n;
+        }
+        pos += line_len + 1;
+    }
+    return 0;
+}
+
+static bool has_header(const char *text, size_t len) {
+    size_t header = strlen(HEADER);
+    return len >= header && memcmp(text, HEADER, header) == 0;
+}
+
+int settings_check(const char *text, size_t len) {
+    const char *end = memchr(text, '\0', len);
+    if (end) {
+        len = end - text;
+    }
+    if (!has_header(text, len)) {
+        return 1;
+    }
+    settings_t s;
+    settings_defaults(&s);
+    return first_bad_line(&s, text, len);
 }
 
 bool settings_parse(settings_t *s, const char *text, size_t len) {
@@ -216,11 +252,10 @@ bool settings_parse(settings_t *s, const char *text, size_t len) {
     if (end) {
         len = end - text;
     }
-    size_t header = strlen(HEADER);
-    if (len < header || memcmp(text, HEADER, header) != 0) {
+    if (!has_header(text, len)) {
         return false;
     }
-
+    // Bad lines are skipped
     for (size_t pos = 0; pos < len;) {
         const char *nl = memchr(text + pos, '\n', len - pos);
         size_t line_len = nl ? (size_t)(nl - text) - pos : len - pos;

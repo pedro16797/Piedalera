@@ -49,6 +49,10 @@ void settings_defaults(settings_t *s);
 // in which case everything is default.
 bool settings_parse(settings_t *s, const char *text, size_t len);
 
+// The number of the first line (from 1) that settings_parse would skip:
+// a missing header, an unknown key or a bad value; 0 if none
+int settings_check(const char *text, size_t len);
+
 // Write settings text including the NUL; returns its length without the NUL
 size_t settings_format(const settings_t *s, char *out, size_t size);
 

@@ -27,6 +27,8 @@ add_executable(piedalera
     src/splash.c
     src/storage.c
     src/ui.c
+    src/usb.c
+    src/usb_disk.c
     src/widgets.c
 )
 
@@ -44,6 +46,8 @@ target_link_libraries(piedalera
     hardware_sync
     hardware_watchdog
     hardware_xosc
+    pico_unique_id
+    tinyusb_device
 )
 
 # Run entirely from RAM: no flash cache misses, and flash writes on core 1
@@ -51,7 +55,7 @@ target_link_libraries(piedalera
 pico_set_binary_type(piedalera copy_to_ram)
 
 # UART0 carries MIDI and GP0/GP1 are keys; no stdio keeps core 0 free of
-# USB interrupts
+# USB interrupts (usb.c runs the USB drive on core 1)
 pico_enable_stdio_usb(piedalera 0)
 pico_enable_stdio_uart(piedalera 0)
 

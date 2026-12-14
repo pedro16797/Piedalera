@@ -27,6 +27,10 @@ void app_expression(uint16_t raw, uint32_t now_ms);
 // enabled; pulling the pedal out sends 127
 void app_expression_probe(uint16_t up, uint16_t down);
 
+// Plugged into a computer (ui_usb_t, with the bad line for UI_USB_ERROR):
+// the synth is silenced and inputs are ignored until it is unplugged
+void app_usb(uint8_t state, int line);
+
 // Time since an input was last held or released
 uint32_t app_idle_ms(uint32_t now_ms);
 

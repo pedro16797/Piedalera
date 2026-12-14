@@ -6,6 +6,14 @@
 #include "gfx.h"
 #include "settings.h"
 
+// Plugged into a computer, as a drive with SETTINGS.TXT
+typedef enum {
+    UI_USB_NONE,
+    UI_USB_CONNECTED,
+    UI_USB_SAVED,       // the edited file, to apply when unplugged
+    UI_USB_ERROR,       // not saved: a bad line, or the file is missing
+} ui_usb_t;
+
 // Snapshot of what the display shows, published by core 0
 typedef struct {
     uint32_t keys;      // pressed inputs: keys 0-19, then the octave buttons
@@ -33,6 +41,8 @@ typedef struct {
     bool expression_ready;  // and its travel learnt
     int8_t transpose;
     bool transpose_number;  // as "Tr+2" by the octave, not under the keyboard
+    uint8_t usb;            // ui_usb_t
+    int16_t usb_line;       // first bad line for UI_USB_ERROR, 0 if no file
 } ui_state_t;
 
 // Transitions played over the snapshots, and when an input last changed

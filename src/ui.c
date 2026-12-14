@@ -262,6 +262,31 @@ static void config_bootsel(gfx_t *g, const ui_state_t *st) {
     gfx_text_spaced(g, x + 3 * FLASH_ADVANCE + 3, y, "FLASH", 2, FLASH_ADVANCE);
 }
 
+// Plugged into a computer: what happened to SETTINGS.TXT, large, and what
+// to do next
+static void usb_screen(gfx_t *g, const ui_state_t *st) {
+    static const char *const TITLES[] = {
+        [UI_USB_CONNECTED] = "CONNECTED",
+        [UI_USB_SAVED] = "SAVED",
+        [UI_USB_ERROR] = "NOT SAVED",
+    };
+    char hint[20];
+    if (st->usb == UI_USB_CONNECTED) {
+        put_str(hint, "Edit SETTINGS.TXT");
+    } else if (st->usb == UI_USB_SAVED) {
+        put_str(hint, "Unplug to apply");
+    } else if (st->usb_line) {
+        put_int(put_str(hint, "Fix line "), st->usb_line, false);
+    } else {
+        put_str(hint, "No SETTINGS.TXT");
+    }
+    const char *title = TITLES[st->usb];
+    int w = gfx_text_ink(NULL, 0, 0, title, 2, 2);
+    gfx_text_ink(g, (g->width - w) / 2, 2, title, 2, 2);
+    w = gfx_text_ink(NULL, 0, 0, hint, 1, 1);
+    gfx_text_ink(g, (g->width - w) / 2, 22, hint, 1, 1);
+}
+
 // Transposed: the key C plays underlined below the keyboard, between it
 // and the text
 static void transpose_key(gfx_t *g, const ui_state_t *st) {
@@ -292,6 +317,10 @@ static void octave_line(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint
 static void screen(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t now) {
     char line[24];
 
+    if (st->usb) {
+        usb_screen(g, st);
+        return;
+    }
     if (st->config) {
         if (st->msg == CONFIG_MSG_TITLE) {
             config_map(g, st, a, now);

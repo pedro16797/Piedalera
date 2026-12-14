@@ -7,7 +7,9 @@ screen dims after a minute and turns off after five, and after ten the
 pedalboard goes into deep sleep (see `display.dim_s`, `display.off_s` and
 `power.sleep_s`); any pedal or button wakes it and plays as usual. With
 `power.battery` set, the charge shows in the bottom right corner, with `!`
-when nearly empty, or a lightning bolt on USB power.
+when nearly empty, or a lightning bolt on USB power. Plugged into a
+computer it doesn't play: it shows `CONNECTED` while its
+[settings](configuration.md) can be edited.
 
 When transposed (B/C' in config mode), the key that C plays is underlined
 below the keyboard: a line under D means +2. With
