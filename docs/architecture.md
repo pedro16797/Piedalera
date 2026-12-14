@@ -37,7 +37,7 @@ the drawing modules also run in the display preview (`tools/preview`).
 | `keyboard.c`    | 0    | ✓    | Normal, chord and scale mode, chord and mode tables |
 | `octave.c`      | 0    | ✓    | Octave buttons, auto-repeat, both-buttons gesture |
 | `config_mode.c` | 0    | ✓    | Config keys, auto-repeat, clamping, G' hold |
-| `app.c`         | 0    | ✓    | Routes inputs, UI snapshot, save timing |
+| `app.c`         | 0    | ✓    | Routes inputs, UI snapshot, save timing, pause while on USB |
 | `settings.c`    | –    | ✓    | Settings table, parse, check and format |
 | `storage.c`     | 0, 1 |      | Load at boot, save on core 1 |
 | `gfx.c`         | 1    | ✓    | 1-bit framebuffer in SSD1305 layout, text, sprites |
