@@ -23,13 +23,13 @@ typedef struct {
 } config_item_t;
 
 static const config_item_t CONFIG_ITEMS[] = {
-    [CONFIG_MSG_BRIGHTNESS] = { &SPRITE_SUN,       "Contrast",   0,  16 },
-    [CONFIG_MSG_VELOCITY]   = { &SPRITE_VELOCITY,  "Velocity",   1, 127 },
-    [CONFIG_MSG_CHANNEL]    = { &SPRITE_BANK,      "Channel",    1,  16 },
-    [CONFIG_MSG_TRANSPOSE]  = { &SPRITE_TRANSPOSE, "Transp.",  -12,  12 },
-    [CONFIG_MSG_DEBOUNCE]   = { &SPRITE_DEBOUNCE,  "Debounce",   0,  50 },
-    [CONFIG_MSG_BOOTSEL]    = { &SPRITE_FLASH,     NULL,         0,   0 },
-    [CONFIG_MSG_EXPRESSION] = { &SPRITE_EXPRESSION, "Express.",  0, 127 },
+    [CONFIG_MSG_BRIGHTNESS] = { &SPRITE_SUN,            "Contrast",   0,  16 },
+    [CONFIG_MSG_VELOCITY]   = { &SPRITE_VELOCITY,       "Velocity",   1, 127 },
+    [CONFIG_MSG_CHANNEL]    = { &SPRITE_MIDI_CONNECTOR, "Channel",    1,  16 },
+    [CONFIG_MSG_TRANSPOSE]  = { &SPRITE_TRANSPOSE,      "Transp.",  -12,  12 },
+    [CONFIG_MSG_DEBOUNCE]   = { &SPRITE_DEBOUNCE,       "Debounce",   0,  50 },
+    [CONFIG_MSG_BOOTSEL]    = { &SPRITE_FLASH,          NULL,         0,   0 },
+    [CONFIG_MSG_EXPRESSION] = { &SPRITE_EXPRESSION,     "Express.",   0, 127 },
 };
 
 // Value screen: icon, value right-aligned against the name column, then the
