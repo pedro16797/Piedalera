@@ -91,9 +91,9 @@ the drawing modules also run in the display preview (`tools/preview`).
   200 ms, and saves the settings then; at 1 s core 0 waits for any further
   save and for the full-border frame, then calls `reset_usb_boot()`.
 - **USB drive:** once a computer mounts it (not a charger, and not while
-  suspended), core 0 silences the synth, ignores inputs but for the G'
-  hold to USB flash mode, doesn't sleep and
-  saves pending settings; core 1 then reads them back from flash into a
+  suspended), core 0 silences the synth, ignores inputs but for both
+  octave buttons held to USB flash mode (as G' in config mode), doesn't
+  sleep and saves pending settings; core 1 then reads them back from flash into a
   64 KB FAT12 volume and reports the medium ready. 500 ms after the last
   write, or on eject, it finds `SETTINGS.TXT` through the root directory
   and FAT and checks every line; it is saved only if every line is valid

@@ -622,24 +622,26 @@ static void test_usb(void) {
     app_usb(UI_USB_CONNECTED, 0);
     EXPECT("off 48", "cc 123 0", "cc 120 0");
     tick(INPUT_BIT(0) | INPUT_BIT(2), 10);
-    const uint32_t both = INPUT_BIT(INPUT_OCT_UP) | INPUT_BIT(INPUT_OCT_DOWN);
-    for (uint32_t t = 100; t <= 1200; t += 10) tick(both, t);
+    for (uint32_t t = 100; t <= 1200; t += 10) tick(INPUT_BIT(4) | INPUT_BIT(5), t);
     EXPECT_NONE();
     app_usb(UI_USB_ERROR, 7);
     app_ui_state(&ui);
     CHECK(ui.usb == UI_USB_ERROR && ui.usb_line == 7 && !ui.config && ui.progress == 0);
 
-    // But G' held still leads to USB flash mode, a tap doesn't
-    tick(INPUT_BIT(KEY_BOOTSEL), 1300);
-    tick(0, 1350);
-    tick(INPUT_BIT(KEY_BOOTSEL), 1400);
-    tick(INPUT_BIT(KEY_BOOTSEL), 1500);
+    // But both octave buttons held lead to USB flash mode, G' and a tap
+    // don't
+    const uint32_t both = INPUT_BIT(INPUT_OCT_UP) | INPUT_BIT(INPUT_OCT_DOWN);
+    for (uint32_t t = 1210; t <= 1290; t += 10) tick(INPUT_BIT(KEY_BOOTSEL), t);
+    tick(both, 1300);
+    tick(INPUT_BIT(INPUT_OCT_UP), 1350);
+    tick(both, 1400);
+    tick(both, 1500);
     app_ui_state(&ui);
     CHECK(ui.usb && ui.msg != CONFIG_MSG_BOOTSEL && !app_bootsel());
-    tick(INPUT_BIT(KEY_BOOTSEL), 2000);
+    tick(both, 2000);
     app_ui_state(&ui);
     CHECK(ui.msg == CONFIG_MSG_BOOTSEL && ui.progress == 127 && !app_bootsel());
-    tick(INPUT_BIT(KEY_BOOTSEL), 2400);
+    tick(both, 2400);
     CHECK(app_bootsel());
     app_init(&s);
     app_usb(UI_USB_CONNECTED, 0);

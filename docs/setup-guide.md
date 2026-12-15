@@ -45,8 +45,8 @@ a modified build. No need to open it.
 
 1. Plug the pedalboard into the computer, with its power supply connected
    too so the screen lights up. It shows `CONNECTED`.
-2. Hold **G'** until the line round the screen closes. The screen shows
-   `USB FLASH` and a drive called **RPI-RP2** or **RP2350** appears.
+2. Hold both octave buttons until the line round the screen closes. The
+   screen shows `USB FLASH` and a drive called **RPI-RP2** or **RP2350** appears.
 3. Drag `piedalera-<board>.uf2` onto it, not onto **PIEDALERA**. Your
    settings are kept.
 
@@ -62,7 +62,7 @@ what each setting does: [configuration](configuration.md).
 | Problem | Try this |
 |---------|----------|
 | No drive appears | Try another USB cable; hold BOOTSEL *before* plugging in. |
-| Windows says error 0x80004005, or the screen shows `FIRMWARE` | The firmware went onto **PIEDALERA**, the settings drive. Hold G' first (step 3b) and use **RPI-RP2** or **RP2350**. The same error right after copying onto those is harmless: the drive left as the pedalboard restarted. |
+| Windows says error 0x80004005, or the screen shows `FIRMWARE` | The firmware went onto **PIEDALERA**, the settings drive. Hold both octave buttons first (step 3b) and use **RPI-RP2** or **RP2350**. The same error right after copying onto those is harmless: the drive left as the pedalboard restarted. |
 | The screen shows `NOT SAVED` | Fix the line it names in `SETTINGS.TXT` and save again; `No SETTINGS.TXT` means the file was renamed or deleted. |
 | The synth plays nothing | The MIDI cable must go from the pedalboard's MIDI OUT to the synth's MIDI IN, and the channel (G/A in config mode, or `midi.channel`) must match the synth. |
 | The screen is dark | It only gets power from the power supply, not from the Pico's USB. |

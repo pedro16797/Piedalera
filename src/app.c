@@ -26,7 +26,7 @@ static bool vbus;           // USB plugged in, where the board can tell
 static bool expression_on;  // readings coming in since it was enabled
 static uint8_t usb;         // ui_usb_t
 static int usb_line;
-static bool flash_held;     // G' held on the USB screen
+static bool flash_held;     // both octave buttons held on the USB screen
 static bool flash_shown;    // and USB FLASH showing
 static uint32_t flash_at;
 static bool switching;      // H held towards switching chord and scale mode
@@ -82,15 +82,16 @@ static void expression_off(void) {
     }
 }
 
-// On the USB screen only G' works: held, it leads to USB flash mode as in
-// config mode, so firmware can be updated while plugged in
+// On the USB screen only both octave buttons work: held, they lead to USB
+// flash mode as G' does in config mode, so firmware can be updated while
+// plugged in
 static void usb_flash_hold(const input_state_t *in, uint32_t now) {
-    if (in->down & INPUT_BIT(KEY_BOOTSEL)) {
+    const uint32_t both = INPUT_BIT(INPUT_OCT_UP) | INPUT_BIT(INPUT_OCT_DOWN);
+    if ((in->pressed & both) != both) {
+        flash_held = false;
+    } else if (!flash_held) {
         flash_held = true;
         flash_at = now;
-    }
-    if (!(in->pressed & INPUT_BIT(KEY_BOOTSEL))) {
-        flash_held = false;
     }
     flash_shown = flash_held && now - flash_at >= BOOTSEL_SHOW_MS;
     if (flash_shown) {

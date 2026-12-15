@@ -277,7 +277,7 @@ static void usb_screen(gfx_t *g, const ui_state_t *st) {
     } else if (st->usb == UI_USB_SAVED) {
         put_str(hint, "Unplug to apply");
     } else if (st->usb == UI_USB_FIRMWARE) {
-        put_str(hint, "Hold G' to install");
+        put_str(hint, "Hold both octaves");
     } else if (st->usb_line) {
         put_int(put_str(hint, "Fix line "), st->usb_line, false);
     } else {
