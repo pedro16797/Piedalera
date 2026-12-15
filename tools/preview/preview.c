@@ -23,7 +23,6 @@
 void midi_note_on(uint8_t ch, uint8_t note, uint8_t velocity) { (void)ch; (void)note; (void)velocity; }
 void midi_note_off(uint8_t ch, uint8_t note) { (void)ch; (void)note; }
 void midi_cc(uint8_t ch, uint8_t cc, uint8_t value) { (void)ch; (void)cc; (void)value; }
-void midi_program(uint8_t ch, uint8_t program) { (void)ch; (void)program; }
 
 // Scenes
 
@@ -99,6 +98,28 @@ static void scales_switch(ui_state_t *st, uint32_t t) {
     st->keys = KEY(19);
     st->hold = true;
     st->progress = 153;
+}
+
+// Transposed in chord mode with hold: C plays a D, a G below, then a C an
+// octave below; the key underlined, then as text
+static void transpose(ui_state_t *st, uint32_t t) {
+    static const int8_t STEPS[] = { 2, -5, -12 };
+    chord_hold(st, 1500);
+    st->battery = true;
+    st->battery_level = 200;
+    st->transpose = STEPS[t / 500 % 3];
+    st->transpose_number = t >= 1500;
+}
+
+// Plugged into a computer: connected, a bad line, saved, then a UF2
+// copied onto the drive
+static void usb(ui_state_t *st, uint32_t t) {
+    static const uint8_t STATES[] = {
+        UI_USB_CONNECTED, UI_USB_ERROR, UI_USB_SAVED, UI_USB_FIRMWARE,
+    };
+    base(st);
+    st->usb = STATES[t / 1000 % 4];
+    st->usb_line = 12;
 }
 
 // On batteries: the charge in the corner, in normal mode, then chord mode
@@ -195,16 +216,13 @@ static void config_transpose_slide(ui_state_t *st, uint32_t t) {
     st->keys = t / 300 % 4 < 2 ? KEY(12) : KEY(11);
 }
 
-// Sounds stepped through from the synth's own: the longest names fit
-static void config_sound(ui_state_t *st, uint32_t t) {
-    static const char *const NAMES[] = { "", "Grand Piano", "Tubular Bells", "Church Organ 3" };
+// Channel stepped up to 10 and back: the bar spans 1 to 16
+static void config_channel(ui_state_t *st, uint32_t t) {
+    static const uint8_t STEPS[] = { 9, 10, 9 };
     config_title(st, t);
-    int n = (t / 600) % 4;
-    st->keys = KEY(9);
-    st->msg = CONFIG_MSG_SOUND;
-    st->msg_value = n;
-    st->sound_count = 12;
-    strcpy(st->sound, NAMES[n]);
+    st->keys = t / 400 % 3 < 2 ? KEY(9) : KEY(7);
+    st->msg = CONFIG_MSG_CHANNEL;
+    st->msg_value = STEPS[(t / 400) % 3];
 }
 
 static void config_debounce(ui_state_t *st, uint32_t t) {
@@ -302,8 +320,10 @@ static const scene_t SCENES[] = {
     { "scales",            2000, 5,  scales, NULL },
     { "scales-pick",       2000, 5,  scales_pick, NULL },
     { "scales-switch",     0,    0,  scales_switch, NULL },
+    { "transpose",         3000, 2,  transpose, NULL },
     { "playing-battery",   3000, 2,  playing_battery, NULL },
     { "playing-usb",       1000, 2,  playing_usb, NULL },
+    { "usb",               4000, 1,  usb, NULL },
     { "config",            0,    0,  config_title, NULL },
     { "config-battery",    4000, 5,  config_battery, NULL },
     { "config-battery-page", 0,  0,  config_battery_page, NULL },
@@ -313,7 +333,7 @@ static const scene_t SCENES[] = {
     { "config-transpose",  0,    0,  config_transpose, NULL },
     { "config-velocity-slide", 1200, 40, config_velocity_slide, NULL },
     { "config-transpose-slide", 1200, 40, config_transpose_slide, NULL },
-    { "config-sound",      2400, 5,  config_sound, NULL },
+    { "config-channel",    1200, 40, config_channel, NULL },
     { "config-debounce",   0,    0,  config_debounce, NULL },
     { "config-expression", 2000, 5,  config_expression, NULL },
     { "config-expression-toggle", 2400, 5, config_expression_toggle, NULL },
@@ -432,7 +452,7 @@ static void frames_png(const char *path, uint8_t *const *bufs, int n,
     free(rgb);
 }
 
-// Pedal diagrams for the docs, drawn like the display
+// Pedal diagrams and screenshots for the docs, drawn like the display
 
 #define KB_X ((128 - WIDGET_KEYS_WIDTH) / 2)
 #define DIAGRAM_KB_H 12
@@ -532,10 +552,36 @@ static void write_diagrams(const char *dir) {
     st.root = -1;
     st.config = true;
     st.msg = CONFIG_MSG_TITLE;
+    st.battery = true;
+    st.battery_level = 255;
     ui_render(&g, &st, NULL, 0);
     snprintf(path, sizeof(path), "%s/keys-config.png", dir);
     frames_png(path, buf, 1, g.width, g.height);
-    printf("%s: pedal diagrams\n", dir);
+
+    // Transposed by -5 in chord mode: underlined, then as a number
+    static gfx_t g2;
+    gfx_init(&g2, 128, 32);
+    uint8_t *both[2] = { g.buf, g2.buf };
+    transpose(&st, 0);
+    st.transpose = -5;
+    ui_render(&g, &st, NULL, 0);
+    st.transpose_number = true;
+    ui_render(&g2, &st, NULL, 0);
+    snprintf(path, sizeof(path), "%s/screen-transpose.png", dir);
+    frames_png(path, both, 2, g.width, g.height);
+
+    // Plugged into a computer: connected, a bad line, saved
+    static gfx_t g3;
+    gfx_init(&g3, 128, 32);
+    uint8_t *three[3] = { g.buf, g2.buf, g3.buf };
+    gfx_t *gs[3] = { &g, &g2, &g3 };
+    for (int i = 0; i < 3; i++) {
+        usb(&st, i * 1000);
+        ui_render(gs[i], &st, NULL, 0);
+    }
+    snprintf(path, sizeof(path), "%s/screen-usb.png", dir);
+    frames_png(path, three, 3, g.width, g.height);
+    printf("%s: pedal diagrams and screenshots\n", dir);
 }
 
 // HTML output: the template with the frames injected as hex strings

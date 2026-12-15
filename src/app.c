@@ -24,6 +24,11 @@ static uint32_t input_at;   // last time an input was held or released
 static uint32_t battery_mv; // filtered, 0 until the first reading
 static bool vbus;           // USB plugged in, where the board can tell
 static bool expression_on;  // readings coming in since it was enabled
+static uint8_t usb;         // ui_usb_t
+static int usb_line;
+static bool flash_held;     // both octave buttons held on the USB screen
+static bool flash_shown;    // and USB FLASH showing
+static uint32_t flash_at;
 static bool switching;      // H held towards switching chord and scale mode
 static uint32_t switch_at;
 
@@ -43,12 +48,11 @@ void app_init(settings_t *s) {
     vbus = false;
     expression_on = false;
     switching = false;
+    usb = UI_USB_NONE;
+    flash_held = flash_shown = false;
     save_pending = false;
     notes_init(s->midi_channel - 1);
     notes_panic();
-    if (s->midi_sound) {
-        notes_sound(&s->sounds[s->midi_sound - 1]);
-    }
     keyboard_init(s);
     octave_init(s);
 }
@@ -78,6 +82,25 @@ static void expression_off(void) {
     }
 }
 
+// On the USB screen only both octave buttons work: held, they lead to USB
+// flash mode as G' does in config mode, so firmware can be updated while
+// plugged in
+static void usb_flash_hold(const input_state_t *in, uint32_t now) {
+    const uint32_t both = INPUT_BIT(INPUT_OCT_UP) | INPUT_BIT(INPUT_OCT_DOWN);
+    if ((in->pressed & both) != both) {
+        flash_held = false;
+    } else if (!flash_held) {
+        flash_held = true;
+        flash_at = now;
+    }
+    flash_shown = flash_held && now - flash_at >= BOOTSEL_SHOW_MS;
+    if (flash_shown) {
+        progress = hold_progress(now - flash_at - BOOTSEL_SHOW_MS,
+                                 BOOTSEL_HOLD_MS - BOOTSEL_SHOW_MS);
+        bootsel = now - flash_at >= BOOTSEL_HOLD_MS;
+    }
+}
+
 void app_update(const input_state_t *in, uint32_t now) {
     pressed = in->pressed;
     expression_off();
@@ -88,6 +111,10 @@ void app_update(const input_state_t *in, uint32_t now) {
         return;
     }
     progress = 0;
+    if (usb) {
+        usb_flash_hold(in, now);
+        return;
+    }
     if (config) {
         config_result_t result = config_mode_update(in, now);
         if (result != CONFIG_EXIT) {
@@ -183,6 +210,13 @@ void app_ui_state(ui_state_t *out) {
     out->config = config;
     out->brightness = settings->display_brightness;
     out->progress = progress;
+    out->usb = usb;
+    out->usb_line = usb_line;
+    if (flash_shown) {
+        out->msg = CONFIG_MSG_BOOTSEL;
+    }
+    out->transpose = settings->midi_transpose;
+    out->transpose_number = settings->display_transpose;
     out->expression = settings->expression_enabled;
     out->expression_ready = expression_ready(settings);
     if (settings->power_battery != BATTERY_NONE && battery_mv) {
@@ -199,15 +233,26 @@ void app_ui_state(ui_state_t *out) {
         int value;
         out->msg = config_mode_msg(&value);
         out->msg_value = value;
-        out->sound_count = settings->sound_count;
-        if (out->msg == CONFIG_MSG_SOUND && value) {
-            memcpy(out->sound, settings->sounds[value - 1].name, sizeof(out->sound));
-        }
     }
 }
 
-void app_battery(uint32_t vsys_mv, bool usb) {
-    vbus = usb;
+void app_usb(uint8_t state, int line) {
+    if (state && !usb) {
+        keyboard_reset();
+        notes_panic();
+        config = false;
+        progress = 0;
+        save_pending = false;   // saved before the drive opens
+    }
+    if (!state) {
+        flash_held = flash_shown = false;
+    }
+    usb = state;
+    usb_line = line;
+}
+
+void app_battery(uint32_t vsys_mv, bool plugged) {
+    vbus = plugged;
     uint32_t mv = vsys_mv + settings->power_drop_mv;
     // Average over about 8 readings
     battery_mv = battery_mv ? battery_mv + ((int32_t)mv - (int32_t)battery_mv) / 8 : mv;
@@ -226,6 +271,9 @@ static bool expression_start(void) {
 }
 
 void app_expression_probe(uint16_t up, uint16_t down) {
+    if (usb) {
+        return;
+    }
     // Pulled out: back to full expression, so the synth isn't left quiet
     if (expression_start() && expression_probe(up, down) && !expression_plugged()) {
         midi_cc(settings->midi_channel - 1, settings->expression_cc, 127);
@@ -233,7 +281,7 @@ void app_expression_probe(uint16_t up, uint16_t down) {
 }
 
 void app_expression(uint16_t raw, uint32_t now) {
-    if (!expression_start() || !expression_plugged()) {
+    if (usb || !expression_start() || !expression_plugged()) {
         return;
     }
     // The travel is only learnt in config mode, on the map or the pedal's

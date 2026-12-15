@@ -1,7 +1,25 @@
 # Configuration
 
-Settings are plain text stored in their own flash sector, so they can be
-changed without rebuilding the firmware. Edit
+Settings are plain text. Plug the pedalboard into a computer, with the
+power supply on:
+
+1. The screen shows `CONNECTED` and a drive called **PIEDALERA** appears.
+   The pedalboard doesn't play meanwhile.
+2. Open `SETTINGS.TXT` in a plain text editor (Notepad, TextEdit), change
+   the values after the `=` signs and save.
+3. The screen shows `SAVED`, or `NOT SAVED` with the line to fix. Nothing
+   is saved until every line is right.
+
+   ![CONNECTED, NOT SAVED, SAVED](images/screen-usb.png)
+4. Unplug the pedalboard. It restarts with the new settings.
+
+The file always holds the current settings, including changes made on the
+pedalboard. Updates keep them.
+
+### Settings file to install
+
+To reset everything, settings can also be installed like firmware (see
+the [setup guide](setup-guide.md)). Edit
 [`config/piedalera.ini`](../config/piedalera.ini) and convert it:
 
 ```sh
@@ -10,10 +28,7 @@ python3 tools/config2uf2.py --board pico config/piedalera.ini piedalera-config.u
 
 `--board` is `pico`, `pico_w`, `pico2` or `pico2_w`; without arguments it
 converts the `piedalera.ini` next to it for every board. It rejects unknown
-keys and values out of range. Install the UF2 like firmware (see the
-[setup guide](setup-guide.md)); it only replaces the settings, and firmware
-updates keep them. Changes made on the pedalboard (config mode, octave, chord or mode) are
-saved to the same place.
+keys and values out of range.
 
 | Key                  | Default | Range              | Meaning |
 |----------------------|---------|--------------------|---------|
@@ -24,10 +39,10 @@ saved to the same place.
 | `display.splash`     | true    | true / false       | Play the start-up animation |
 | `display.dim_s`      | 60      | 0–3600             | Seconds without input before the screen dims; 0 never |
 | `display.off_s`      | 300     | 0–3600             | Seconds without input before the screen turns off; 0 never |
-| `midi.channel`       | 1       | 1–16               | MIDI channel |
+| `display.transpose`  | key     | key / number       | How a [transposition](playing.md#playing) shows while playing: the key C plays underlined, or `Tr+2` by the octave |
+| `midi.channel`       | 1       | 1–16               | MIDI channel; also set with G/A in config mode |
 | `midi.velocity`      | 95      | 1–127              | Note velocity |
-| `midi.transpose`     | 0       | −12–12             | Semitones added to every note |
-| `midi.sound`         | 0       | 0–32               | Sound at power-up: 0 leaves the synth's own, else its place in the [sound list](#sounds) |
+| `midi.transpose`     | 0       | −12–12             | Semitones added to every note; also B/C' in config mode, shown while playing as set by `display.transpose` |
 | `octave.min`         | 0       | 0–8                | Lowest octave |
 | `octave.max`         | 7       | 0–8                | Highest octave |
 | `octave.current`     | 3       | `min`–`max`        | Octave at power-up; saved as you play |
@@ -57,26 +72,12 @@ The expression pedal's travel (`min` and `max`) is learnt in config mode:
 after turning it on there, push it from heel to toe while its page shows.
 It sends nothing until it is learnt, so a pedal enabled here needs one
 visit to config mode: move it on the map and its page opens. Turning it off
-in config mode forgets the travel, and so does installing a settings file,
+in config mode forgets the travel, and so does installing a settings UF2,
 unless the file carries the pedal's own `min` and `max`.
-
-## Sounds
-
-`sound` lines list the sounds G and A pick in config mode, in order:
-
-```ini
-sound = 0 0 1 Grand Piano
-```
-
-Bank select MSB (CC0) and LSB (CC32), 0–127, the program, 1–128 as synth
-manuals number them, and a name of up to 15 characters. Up to 32 sounds;
-any `sound` line replaces the whole default list, General MIDI sounds that
-the Yamaha MU5 plays from bank 0 0. Other synths list their banks in their
-manual.
 
 ## Flash format
 
-`key = value` lines, then the `sound` lines, after a `# piedalera-config v1` header, NUL-terminated
+`key = value` lines after a `# piedalera-config v1` header, NUL-terminated
 and padded with `0xFF` to 4096 bytes, in the second to last flash sector
 (`0x101FE000` on 2 MB boards, `0x103FE000` on 4 MB ones). The last sector is
 left free for the RP2350-E10 bootrom workaround, and RP2350 config UF2s use

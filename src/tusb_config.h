@@ -1,0 +1,7 @@
+#pragma once
+
+// TinyUSB: one mass storage interface, see usb.c
+#define CFG_TUSB_RHPORT0_MODE   OPT_MODE_DEVICE
+#define CFG_TUD_ENDPOINT0_SIZE  64
+#define CFG_TUD_MSC             1
+#define CFG_TUD_MSC_EP_BUFSIZE  512

@@ -27,11 +27,11 @@ if(NOT MSVC)
     target_compile_options(preview PRIVATE -Wall -Wextra)
 endif()
 
-# Redraws the pedal diagrams in docs/images/
+# Redraws the pedal diagrams and screenshots in docs/images/
 add_custom_target(diagrams
     COMMAND preview --diagrams ${CMAKE_CURRENT_SOURCE_DIR}/../../docs/images
     DEPENDS preview
-    COMMENT "Drawing pedal diagrams")
+    COMMENT "Drawing pedal diagrams and screenshots")
 
 # Builds and renders in one step
 add_custom_target(preview-run

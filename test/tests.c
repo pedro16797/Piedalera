@@ -15,6 +15,7 @@
 #include "settings.h"
 #include "splash.h"
 #include "ui.h"
+#include "usb_disk.h"
 #include "widgets.h"
 
 static int failures;
@@ -26,13 +27,15 @@ static int failures;
     } \
 } while (0)
 
-// Fake MIDI: records messages as "on 48 95", "off 48", "cc 123 0", "pc 0"
+// Fake MIDI: records messages as "on 48 95", "off 48", "cc 123 0", all on
+// channel
 
 static char sent[64][24];
 static int sent_count;
+static uint8_t channel;
 
 static char *next_slot(uint8_t ch) {
-    CHECK(ch == 0);
+    CHECK(ch == channel);
     CHECK(sent_count < 64);
     return sent[sent_count < 63 ? sent_count++ : 63];
 }
@@ -47,10 +50,6 @@ void midi_note_off(uint8_t ch, uint8_t note) {
 
 void midi_cc(uint8_t ch, uint8_t cc, uint8_t value) {
     snprintf(next_slot(ch), sizeof(sent[0]), "cc %d %d", cc, value);
-}
-
-void midi_program(uint8_t ch, uint8_t program) {
-    snprintf(next_slot(ch), sizeof(sent[0]), "pc %d", program);
 }
 
 static void clear_sent(void) {
@@ -102,9 +101,11 @@ static void test_settings(void) {
     s.keys_active_low = false;
     s.octave_delay_ms = 800;
     s.power_battery = BATTERY_NIMH;
+    s.display_transpose = 1;
     s.keys_pins[16] = 19;
     s.keys_pins[19] = 22;
     settings_format(&s, out, sizeof(out));
+    CHECK(strstr(out, "\ndisplay.transpose = number\n"));
     settings_t back;
     CHECK(settings_parse(&back, out, sizeof(out)));
     CHECK(memcmp(&s, &back, sizeof(s)) == 0);
@@ -157,27 +158,20 @@ static void test_settings(void) {
         CHECK(memcmp(s.keys_pins, d.keys_pins, KEY_COUNT) == 0);
     }
 
-    // Any sound line replaces the default list; bad ones are skipped, and
-    // a choice past the end means the synth's own
-    const char *sounds =
-        "# piedalera-config v1\n"
-        "midi.sound = 3\n"
-        "sound = 0 0 34 Fingered Bass   # comment\n"
-        "sound = 0 0 129 Too High\n"
-        "sound = 0 0 1\n"
-        "sound = 0 0 1 Name Much Too Long\n"
-        "sound = 64 3  12  Bells  &  more\n";
-    CHECK(settings_parse(&s, sounds, strlen(sounds)));
-    CHECK(s.sound_count == 2 && s.midi_sound == 0);
-    CHECK(s.sounds[0].msb == 0 && s.sounds[0].program == 34);
-    CHECK(strcmp(s.sounds[0].name, "Fingered Bass") == 0);
-    CHECK(s.sounds[1].msb == 64 && s.sounds[1].lsb == 3 && s.sounds[1].program == 12);
-    CHECK(strcmp(s.sounds[1].name, "Bells  &  more") == 0);
-    s.midi_sound = 2;
-    settings_format(&s, out, sizeof(out));
-    CHECK(strstr(out, "\nsound = 64 3 12 Bells  &  more\n"));
-    CHECK(settings_parse(&back, out, sizeof(out)));
-    CHECK(memcmp(&s, &back, sizeof(s)) == 0);
+    // Checking points at the first bad line: a missing header, an unknown
+    // key, a bad value or a line that is neither a setting nor blank
+    CHECK(settings_check(out, strlen(out)) == 0);
+    CHECK(settings_check("midi.channel = 2\n", 17) == 1);
+    const char *checks[] = {
+        "# piedalera-config v1\n\n  # note\nmidi.channel = 2\nmidi.chanel = 2\n",
+        "# piedalera-config v1\r\nmidi.channel = 2\r\n \r\nmidi.channel = 17\r\n",
+        "# piedalera-config v1\nkeys.pull = up\nkeys.pull\n",
+        "# piedalera-config v1\nkeys.pins = 1 2 3\n",
+    };
+    const int bad_lines[] = { 5, 4, 3, 2 };
+    for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) {
+        CHECK(settings_check(checks[i], strlen(checks[i])) == bad_lines[i]);
+    }
 
     // Erased flash
     char erased[16];
@@ -463,10 +457,6 @@ static void test_app(void) {
     settings_defaults(&s);
     clear_sent();
     memset(&in, 0, sizeof(in));
-    s.midi_sound = 6;                       // a chosen sound follows the panic
-    app_init(&s);
-    EXPECT("cc 123 0", "cc 120 0", "cc 0 0", "cc 32 0", "pc 19");
-    s.midi_sound = 0;                       // the synth's own: nothing more
     app_init(&s);
     EXPECT("cc 123 0", "cc 120 0");
 
@@ -486,32 +476,32 @@ static void test_app(void) {
     EXPECT("cc 123 0", "cc 120 0");         // entering it silences the synth
     tick(0, 1100);
 
-    // E: velocity down, auto-repeat after 200 ms then every 50 ms
+    // E: the first press only shows velocity; held, it steps down after
+    // 200 ms then every 50 ms, and on its page a tap steps too
     uint32_t e = INPUT_BIT(4);
     tick(e, 2000);
-    CHECK(s.midi_velocity == 94);
-    tick(e, 2199);
-    CHECK(s.midi_velocity == 94);
-    tick(e, 2200);
-    tick(e, 2250);
-    CHECK(s.midi_velocity == 92);
-    tick(0, 2300);
-
-    // G: the synth's own sound already, nothing sent; A picks the first
-    // of the list, G goes back without sending
-    tick(INPUT_BIT(7), 2400);
-    EXPECT_NONE();
-    tick(0, 2410);
-    tick(INPUT_BIT(9), 2420);
-    EXPECT("cc 0 0", "cc 32 0", "pc 0");
     app_ui_state(&ui);
-    CHECK(ui.msg == CONFIG_MSG_SOUND && ui.msg_value == 1);
-    CHECK(strcmp(ui.sound, "Grand Piano") == 0 && ui.sound_count == 12);
-    tick(0, 2430);
-    tick(INPUT_BIT(7), 2440);
-    tick(0, 2450);
-    CHECK(s.midi_sound == 0);
+    CHECK(ui.msg == CONFIG_MSG_VELOCITY && ui.msg_value == 95 && s.midi_velocity == 95);
+    tick(e, 2199);
+    CHECK(s.midi_velocity == 95);
+    tick(e, 2200);
+    CHECK(s.midi_velocity == 94);
+    tick(e, 2250);
+    CHECK(s.midi_velocity == 93);
+    tick(0, 2300);
+    tick(e, 2310);
+    tick(0, 2320);
+    CHECK(s.midi_velocity == 92);
+
+    // G shows the channel, A and G then step it; nothing is sent
+    for (uint32_t t = 2400, i = 0; i < 4; i++, t += 20) {
+        tick(INPUT_BIT(i == 0 || i == 3 ? 7 : 9), t);
+        tick(0, t + 10);
+    }
+    app_ui_state(&ui);
+    CHECK(ui.msg == CONFIG_MSG_CHANNEL && ui.msg_value == 2 && s.midi_channel == 2);
     EXPECT_NONE();
+    channel = 1;
 
     // Transpose clamps at +12
     for (int i = 0; i < 20; i++) {
@@ -532,7 +522,7 @@ static void test_app(void) {
     CHECK(app_save_due(4010));
     CHECK(!app_save_due(4011));
 
-    // Keys play again, with the new transpose and velocity
+    // Keys play again, with the new channel, transpose and velocity
     clear_sent();
     tick(INPUT_BIT(0), 5000);
     EXPECT("on 60 92");
@@ -553,9 +543,11 @@ static void test_app(void) {
     tick(0, 13100);
     tick(INPUT_BIT(16), 13200);
     tick(0, 13300);
-    CHECK(s.keys_debounce_ms == 6);
     app_ui_state(&ui);
-    CHECK(ui.msg == CONFIG_MSG_DEBOUNCE && ui.msg_value == 6);
+    CHECK(ui.msg == CONFIG_MSG_DEBOUNCE && ui.msg_value == 5);
+    tick(INPUT_BIT(16), 13350);
+    tick(0, 13360);
+    CHECK(s.keys_debounce_ms == 6);
     tick(INPUT_BIT(14), 13400);
     tick(INPUT_BIT(14), 13900);             // first repeat after 500 ms
     tick(0, 13910);
@@ -572,9 +564,9 @@ static void test_app(void) {
     tick(0, 16900);
     app_ui_state(&ui);
     CHECK(ui.config && ui.msg == CONFIG_MSG_TITLE && ui.progress == 0);
-    tick(INPUT_BIT(16), 17000);             // and back to debounce
+    tick(INPUT_BIT(16), 17000);             // and back to debounce, unchanged
     tick(0, 17100);
-    CHECK(s.keys_debounce_ms == 5);
+    CHECK(s.keys_debounce_ms == 4);
     app_ui_state(&ui);
     CHECK(ui.msg == CONFIG_MSG_DEBOUNCE);
     // A G' tap goes back to the map from a setting, and leaves from the map
@@ -614,6 +606,52 @@ static void test_app(void) {
     tick(0, 23100);                         // stays put until the reboot
     CHECK(app_bootsel());
     CHECK(app_idle_ms(23600) == 500);       // since G' was released
+    channel = 0;
+}
+
+// Plugged into a computer: silenced, pedals and config mode ignored, the
+// screen shows the drive's state; unplugged, it plays again
+static void test_usb(void) {
+    settings_defaults(&s);
+    memset(&in, 0, sizeof(in));
+    app_init(&s);
+    clear_sent();
+    ui_state_t ui;
+    tick(INPUT_BIT(0), 0);
+    EXPECT("on 48 95");
+    app_usb(UI_USB_CONNECTED, 0);
+    EXPECT("off 48", "cc 123 0", "cc 120 0");
+    tick(INPUT_BIT(0) | INPUT_BIT(2), 10);
+    for (uint32_t t = 100; t <= 1200; t += 10) tick(INPUT_BIT(4) | INPUT_BIT(5), t);
+    EXPECT_NONE();
+    app_usb(UI_USB_ERROR, 7);
+    app_ui_state(&ui);
+    CHECK(ui.usb == UI_USB_ERROR && ui.usb_line == 7 && !ui.config && ui.progress == 0);
+
+    // But both octave buttons held lead to USB flash mode, G' and a tap
+    // don't
+    const uint32_t both = INPUT_BIT(INPUT_OCT_UP) | INPUT_BIT(INPUT_OCT_DOWN);
+    for (uint32_t t = 1210; t <= 1290; t += 10) tick(INPUT_BIT(KEY_BOOTSEL), t);
+    tick(both, 1300);
+    tick(INPUT_BIT(INPUT_OCT_UP), 1350);
+    tick(both, 1400);
+    tick(both, 1500);
+    app_ui_state(&ui);
+    CHECK(ui.usb && ui.msg != CONFIG_MSG_BOOTSEL && !app_bootsel());
+    tick(both, 2000);
+    app_ui_state(&ui);
+    CHECK(ui.msg == CONFIG_MSG_BOOTSEL && ui.progress == 127 && !app_bootsel());
+    tick(both, 2400);
+    CHECK(app_bootsel());
+    app_init(&s);
+    app_usb(UI_USB_CONNECTED, 0);
+    clear_sent();
+    app_usb(UI_USB_NONE, 0);
+    tick(0, 2500);
+    tick(INPUT_BIT(4), 2600);
+    EXPECT("on 52 95");
+    app_ui_state(&ui);
+    CHECK(ui.usb == UI_USB_NONE && !ui.config);
 }
 
 // Display
@@ -970,6 +1008,18 @@ static void test_ui(void) {
     for (int x = 0; x < 128; x++) text |= g.buf[2 * 128 + x] | g.buf[3 * 128 + x];
     CHECK(text);
 
+    // Transposed: the key C plays is underlined between the keyboard and
+    // the text, or "Oct 3 Tr-5" shows instead of "Octave: 3"
+    st = (ui_state_t){ .octave = 3, .root = -1, .transpose = -5 };
+    ui_render(&g, &st, NULL, 0);
+    int g_key = widget_key_x(kx, 7);
+    CHECK(pixel(&g, g_key + 2, 13) && !pixel(&g, g_key - 2, 13));
+    CHECK(!lit(&g, 0, 14, 128, 15));
+    CHECK(!lit(&g, 0, 12, 128, 13) && !lit(&g, 0, 15, 128, 24));
+    st.transpose_number = true;
+    ui_render(&g, &st, NULL, 0);
+    CHECK(!lit(&g, 0, 12, 128, 14) && lit(&g, 44, 24, 84, 32));
+
     // Config map and value screens draw something below the keyboard
     st = (ui_state_t){ .config = true, .msg = CONFIG_MSG_TITLE, .root = -1 };
     ui_render(&g, &st, NULL, 0);
@@ -1119,6 +1169,102 @@ static void test_splash(void) {
     }
 }
 
+// USB drive: SETTINGS.TXT reads back, and edits to it are checked
+
+static uint8_t disk[USB_DISK_SIZE];
+
+// SETTINGS.TXT's first cluster and size, from its directory entry
+static char *disk_file(uint32_t **size) {
+    uint8_t *e = disk + 2 * USB_DISK_SECTOR + 32;
+    CHECK(memcmp(e, "SETTINGSTXT", 11) == 0);
+    *size = (uint32_t *)(e + 28);
+    return (char *)disk + (6 + e[26] - 2) * USB_DISK_SECTOR;
+}
+
+static void test_usb_disk(void) {
+    settings_t s, back;
+    settings_defaults(&s);
+    s.midi_channel = 5;
+    s.expression_min = 300;
+    usb_disk_build(disk, &s);
+    CHECK(disk[510] == 0x55 && disk[511] == 0xAA);
+    CHECK(memcmp(disk + 43, "PIEDALERA  ", 11) == 0);
+    CHECK(usb_disk_settings(disk, &back) == 0);
+    CHECK(memcmp(&s, &back, sizeof(s)) == 0);
+
+    // The header comes first, then the help
+    uint32_t *size;
+    char *text = disk_file(&size);
+    CHECK(strncmp(text, "# piedalera-config v1\n# Change", 30) == 0);
+    CHECK(text[*size] == '\0' && strlen(text) == *size);
+
+    // Edited in place, also with Windows line ends
+    char *channel = strstr(text, "midi.channel = 5");
+    channel[15] = '9';
+    CHECK(usb_disk_settings(disk, &back) == 0 && back.midi_channel == 9);
+    channel[15] = 'x';
+    int line = 1;
+    for (char *p = text; p < channel; p++) line += *p == '\n';
+    CHECK(usb_disk_settings(disk, &back) == line);
+
+    // Rewritten elsewhere, over two clusters: the directory and FAT lead there
+    char *far = (char *)disk + 39 * USB_DISK_SECTOR;
+    int n = sprintf(far, "# piedalera-config v1\r\n# %0500d\r\nmidi.channel = 12\r\n", 0);
+    uint8_t *e = disk + 2 * USB_DISK_SECTOR + 32;
+    unsigned c = 39 - 6 + 2;                // odd: the high 12 bits of its pair
+    e[26] = c;
+    *size = n;
+    uint8_t *fat = disk + USB_DISK_SECTOR;
+    fat[c * 3 / 2] = (fat[c * 3 / 2] & 0x0F) | ((c + 1) & 0x0F) << 4;
+    fat[c * 3 / 2 + 1] = (c + 1) >> 4;
+    fat[(c + 1) * 3 / 2] = 0xFF;            // even: the low 12 bits, the end
+    fat[(c + 1) * 3 / 2 + 1] |= 0x0F;
+    CHECK(usb_disk_settings(disk, &back) == 0 && back.midi_channel == 12);
+
+    // Deleted
+    e[0] = 0xE5;
+    CHECK(usb_disk_settings(disk, &back) == -1);
+}
+
+// A computer's own files and dates written on mounting are no edit; only
+// a change to the settings is stored, and a bad line until it is fixed
+static void test_usb_edits(void) {
+    settings_t s;
+    usb_edits_t e;
+    settings_defaults(&s);
+    usb_disk_open(disk, &e, &s);
+    CHECK(e.status == UI_USB_CONNECTED && !e.changed);
+
+    uint8_t *root = disk + 2 * USB_DISK_SECTOR;
+    memcpy(root + 64, ".FSEVEN    ", 11);        // a folder, as macOS adds
+    root[64 + 11] = 0x10;
+    root[64 + 26] = 20;
+    memcpy(root + 96, "_SETTI~1TXT", 11);        // its ._ file
+    root[96 + 11] = 0x20;
+    disk[USB_DISK_SECTOR + 30] = 0xFF;           // their clusters in the FAT
+    root[32 + 18] = 0x21;                        // and SETTINGS.TXT's access date
+    CHECK(!usb_disk_check(disk, &e));
+    CHECK(e.status == UI_USB_CONNECTED && !e.changed);
+
+    uint32_t *size;
+    char *text = disk_file(&size);
+    char *channel = strstr(text, "midi.channel = 1");
+    channel[15] = '3';
+    CHECK(usb_disk_check(disk, &e) && e.current.midi_channel == 3);
+    CHECK(e.status == UI_USB_SAVED && e.changed);
+    CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_SAVED);   // written again
+
+    channel[15] = 'x';
+    CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_ERROR && e.line > 1);
+    CHECK(e.current.midi_channel == 3);
+    channel[15] = '3';
+    CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_SAVED);
+
+    static const uint8_t UF2[] = { 'U', 'F', '2', '\n', 0x57, 0x51, 0x5D, 0x9E, 0, 0 };
+    CHECK(usb_disk_uf2(UF2, sizeof(UF2)) && !usb_disk_uf2(UF2, 7));
+    CHECK(!usb_disk_uf2(disk, USB_DISK_SECTOR));
+}
+
 int main(void) {
     test_settings();
     test_debounce();
@@ -1128,10 +1274,13 @@ int main(void) {
     test_scales();
     test_octave();
     test_app();
+    test_usb();
     test_switch();
     test_battery();
     test_expression();
     test_ui();
+    test_usb_disk();
+    test_usb_edits();
     test_splash();
     if (failures) {
         printf("%d failure(s)\n", failures);

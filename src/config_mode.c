@@ -3,7 +3,7 @@
 #include "expression.h"
 #include "notes.h"
 
-typedef enum { BRIGHTNESS, VELOCITY, SOUND, TRANSPOSE, DEBOUNCE } target_t;
+typedef enum { BRIGHTNESS, VELOCITY, CHANNEL, TRANSPOSE, DEBOUNCE } target_t;
 
 typedef struct {
     uint8_t key;
@@ -18,8 +18,8 @@ static const function_t FUNCTIONS[] = {
     {  2, BRIGHTNESS,  16, 500, 200 },  // D
     {  4, VELOCITY,    -1, 200,  50 },  // E
     {  5, VELOCITY,     1, 200,  50 },  // F
-    {  7, SOUND,       -1, 500, 200 },  // G
-    {  9, SOUND,        1, 500, 200 },  // A
+    {  7, CHANNEL,     -1, 500, 200 },  // G
+    {  9, CHANNEL,      1, 500, 200 },  // A
     { 11, TRANSPOSE,   -1, 500, 200 },  // B
     { 12, TRANSPOSE,    1, 200, 100 },  // C'
     { 14, DEBOUNCE,    -1, 500, 100 },  // D'
@@ -58,38 +58,39 @@ static int clamp(int v, int lo, int hi) {
     return v < lo ? lo : v > hi ? hi : v;
 }
 
-static void apply(const function_t *f) {
+// Steps the setting, or with step false only shows its page
+static void apply(const function_t *f, bool step) {
     settings_t *s = settings;
+    int delta = step ? f->delta : 0;
     int before, after;
     switch (f->target) {
     case BRIGHTNESS:
         before = s->display_brightness;
-        after = s->display_brightness = clamp(before + f->delta, 0, 255);
+        after = s->display_brightness = clamp(before + delta, 0, 255);
         msg = CONFIG_MSG_BRIGHTNESS;
         msg_value = (after + 8) / 16;
         break;
     case VELOCITY:
         before = s->midi_velocity;
-        after = msg_value = s->midi_velocity = clamp(before + f->delta, 1, 127);
+        after = msg_value = s->midi_velocity = clamp(before + delta, 1, 127);
         msg = CONFIG_MSG_VELOCITY;
         break;
-    case SOUND:
-        // 0 sends nothing: the synth's own choice applies from then on
-        before = s->midi_sound;
-        after = msg_value = s->midi_sound = clamp(before + f->delta, 0, s->sound_count);
-        msg = CONFIG_MSG_SOUND;
-        if (after != before && after) {
-            notes_sound(&s->sounds[after - 1]);
+    case CHANNEL:
+        before = s->midi_channel;
+        after = msg_value = s->midi_channel = clamp(before + delta, 1, 16);
+        msg = CONFIG_MSG_CHANNEL;
+        if (after != before) {
+            notes_init(after - 1);
         }
         break;
     case TRANSPOSE:
         before = s->midi_transpose;
-        after = msg_value = s->midi_transpose = clamp(before + f->delta, -12, 12);
+        after = msg_value = s->midi_transpose = clamp(before + delta, -12, 12);
         msg = CONFIG_MSG_TRANSPOSE;
         break;
     default:
         before = s->keys_debounce_ms;
-        after = msg_value = s->keys_debounce_ms = clamp(before + f->delta, 0, 50);
+        after = msg_value = s->keys_debounce_ms = clamp(before + delta, 0, 50);
         msg = CONFIG_MSG_DEBOUNCE;
         break;
     }
@@ -136,13 +137,14 @@ config_result_t config_mode_update(const input_state_t *in, uint32_t now) {
     for (unsigned i = 0; i < FUNCTION_COUNT; i++) {
         const function_t *f = &FUNCTIONS[i];
         uint32_t bit = INPUT_BIT(f->key);
+        // A first tap only shows the value; taps on its page step it
         if (down & bit) {
             down &= ~bit;
             repeating |= bit;
-            apply(f);
+            apply(f, msg == (config_msg_t)(f->target + CONFIG_MSG_BRIGHTNESS));
             next_step[i] = now + f->first_ms;
         } else if ((repeating & bit) && (int32_t)(now - next_step[i]) >= 0) {
-            apply(f);
+            apply(f, true);
             next_step[i] += f->repeat_ms;
         }
     }

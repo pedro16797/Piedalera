@@ -8,10 +8,12 @@
  octave buttons, config mode,     ──▶    draw the frame if it changed
  keyboard and chords                     send it by I2C DMA
  queue MIDI → UART TX interrupt          write settings to flash
+                                         USB drive, polled every 1 ms
 ```
 
-- Core 0 owns inputs, playing state and MIDI. Core 1 owns the display and
-  flash writes and never touches playing state.
+- Core 0 owns inputs, playing state and MIDI. Core 1 owns the display,
+  flash writes and USB (TinyUSB, its interrupt on core 1), and never
+  touches playing state.
 - Core 0 publishes a small `ui_state_t` snapshot when it changes, and a copy
   of the settings when they need saving, both behind one hardware spinlock.
 - The firmware runs from RAM (`copy_to_ram`), so erasing flash on core 1
@@ -35,14 +37,16 @@ the drawing modules also run in the display preview (`tools/preview`).
 | `keyboard.c`    | 0    | ✓    | Normal, chord and scale mode, chord and mode tables |
 | `octave.c`      | 0    | ✓    | Octave buttons, auto-repeat, both-buttons gesture |
 | `config_mode.c` | 0    | ✓    | Config keys, auto-repeat, clamping, G' hold |
-| `app.c`         | 0    | ✓    | Routes inputs, UI snapshot, save timing |
-| `settings.c`    | –    | ✓    | Settings table, parse and format |
+| `app.c`         | 0    | ✓    | Routes inputs, UI snapshot, save timing, pause while on USB |
+| `settings.c`    | –    | ✓    | Settings table, parse, check and format |
 | `storage.c`     | 0, 1 |      | Load at boot, save on core 1 |
 | `gfx.c`         | 1    | ✓    | 1-bit framebuffer in SSD1305 layout, text, sprites |
 | `widgets.c`     | 1    | ✓    | Keyboard strip, arcs, bars, hold border, 3×5 labels |
 | `ui.c`          | 1    | ✓    | Screens drawn from a snapshot |
 | `splash.c`      | 1    | ✓    | Start-up animation |
 | `display.c`     | 1    |      | SSD1305 init and DMA frame transfer |
+| `usb_disk.c`    | 1    | ✓    | FAT12 volume in RAM with `SETTINGS.TXT`, and reading it back |
+| `usb.c`         | 1    |      | USB mass storage device, descriptors, edit checks |
 | `main.c`        | 0, 1 |      | Start-up, core loops, hand-over |
 
 ## Behaviour
@@ -71,13 +75,13 @@ the drawing modules also run in the display preview (`tools/preview`).
 - **MIDI** never blocks. Note-offs are sent as note-on with velocity 0 to
   share running status; the status byte is repeated after 1 s of silence.
   Power-up and entering config mode send All Notes Off and All Sound Off.
-  A sound picked from the list is sent as bank select (CC0, CC32) and
-  program change, at power-up too; the synth's own sound sends nothing.
 - **Watchdog:** 3 s, fed by core 0 while core 1's loop count also moves, so
   a hang on either core resets the Pico. It stands still in deep sleep and
   is turned off before the USB flash reboot. After a watchdog reset the
   splash is skipped.
 - **Config mode** clamps values and leaves when any other key is released.
+  A function key's first press only shows its setting; on that setting's
+  screen a press steps it, and holding steps it from the first repeat.
   On a setting's screen a G' tap, or 3 s untouched (the last second on the
   border), goes back to the map instead.
 - **Holds:** while both octave buttons, H, G', or E and F are held towards
@@ -86,6 +90,18 @@ the drawing modules also run in the display preview (`tools/preview`).
 - **USB flash mode:** G' shows `USB FLASH` and starts the border after
   200 ms, and saves the settings then; at 1 s core 0 waits for any further
   save and for the full-border frame, then calls `reset_usb_boot()`.
+- **USB drive:** once a computer mounts it (not a charger, and not while
+  suspended), core 0 silences the synth, ignores inputs but for both
+  octave buttons held to USB flash mode (as G' in config mode), doesn't
+  sleep and saves pending settings; core 1 then reads them back from flash into a
+  64 KB FAT12 volume and reports the medium ready. 500 ms after the last
+  write, or on eject, it finds `SETTINGS.TXT` through the root directory
+  and FAT and checks every line; it is saved only if every line is valid
+  and the settings differ from those stored, so a computer's own files and
+  dates count for nothing. When the computer lets go, a saved edit restarts
+  the Pico by the watchdog; otherwise playing resumes. The screen stays
+  lit meanwhile. A UF2 block written to it shows `FIRMWARE`, pointing to
+  USB flash mode. USB IDs are pid.codes test ones for now.
 - **Saving** happens after config mode or 5 s after the last octave,
   chord or scale mode switch or pedal travel change, and only when the text differs from what is stored.
 - **Transitions:** core 1 compares each snapshot with the previous one:

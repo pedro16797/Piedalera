@@ -8,7 +8,7 @@
 #include "ui.h"
 
 // Core 0 logic: routes debounced inputs to the octave buttons, keyboard and
-// config mode. Sends a MIDI panic on init, and the chosen sound if any.
+// config mode. Sends a MIDI panic on init.
 void app_init(settings_t *s);
 void app_update(const input_state_t *in, uint32_t now_ms);
 
@@ -26,6 +26,11 @@ void app_expression(uint16_t raw, uint32_t now_ms);
 // Readings with the pin pulled up and down, every EXPRESSION_PROBE_MS while
 // enabled; pulling the pedal out sends 127
 void app_expression_probe(uint16_t up, uint16_t down);
+
+// Plugged into a computer (ui_usb_t, with the bad line for UI_USB_ERROR):
+// the synth is silenced and inputs are ignored until it is unplugged, but
+// for both octave buttons held towards USB flash mode
+void app_usb(uint8_t state, int line);
 
 // Time since an input was last held or released
 uint32_t app_idle_ms(uint32_t now_ms);

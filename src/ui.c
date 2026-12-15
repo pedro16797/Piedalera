@@ -10,7 +10,7 @@
 // Keyboard strip across the top of every screen
 #define KB_H        12
 #define KB_H_SMALL  8
-#define TEXT_Y      14
+#define TEXT_Y      15
 
 static const char *const NOTE_NAMES[12] = {
     "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B",
@@ -23,13 +23,13 @@ typedef struct {
 } config_item_t;
 
 static const config_item_t CONFIG_ITEMS[] = {
-    [CONFIG_MSG_BRIGHTNESS] = { &SPRITE_SUN,       "Contrast",   0,  16 },
-    [CONFIG_MSG_VELOCITY]   = { &SPRITE_VELOCITY,  "Velocity",   1, 127 },
-    [CONFIG_MSG_SOUND]      = { &SPRITE_BANK,      "Sound",      0,   0 },
-    [CONFIG_MSG_TRANSPOSE]  = { &SPRITE_TRANSPOSE, "Transp.",  -12,  12 },
-    [CONFIG_MSG_DEBOUNCE]   = { &SPRITE_DEBOUNCE,  "Debounce",   0,  50 },
-    [CONFIG_MSG_BOOTSEL]    = { &SPRITE_FLASH,     NULL,         0,   0 },
-    [CONFIG_MSG_EXPRESSION] = { &SPRITE_EXPRESSION, "Express.",  0, 127 },
+    [CONFIG_MSG_BRIGHTNESS] = { &SPRITE_SUN,            "Contrast",   0,  16 },
+    [CONFIG_MSG_VELOCITY]   = { &SPRITE_VELOCITY,       "Velocity",   1, 127 },
+    [CONFIG_MSG_CHANNEL]    = { &SPRITE_MIDI_CONNECTOR, "Channel",    1,  16 },
+    [CONFIG_MSG_TRANSPOSE]  = { &SPRITE_TRANSPOSE,      "Transp.",  -12,  12 },
+    [CONFIG_MSG_DEBOUNCE]   = { &SPRITE_DEBOUNCE,       "Debounce",   0,  50 },
+    [CONFIG_MSG_BOOTSEL]    = { &SPRITE_FLASH,          NULL,         0,   0 },
+    [CONFIG_MSG_EXPRESSION] = { &SPRITE_EXPRESSION,     "Express.",   0, 127 },
 };
 
 // Value screen: icon, value right-aligned against the name column, then the
@@ -217,25 +217,6 @@ static void config_value(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uin
     widget_bar(g, COLUMN_X, 23, g->width - COLUMN_X, 8, value, item->lo, item->hi);
 }
 
-// Sound page (G/A): its place in the list and its name, or the synth's own
-#define SOUND_X     20
-
-static void config_sound(gfx_t *g, const ui_state_t *st) {
-    uint8_t k0, k1;
-    config_mode_keys(st->msg, &k0, &k1);
-    widget_keyboard(g, kb_x(g), 0, KB_H_SMALL, st->keys, 0, 0);
-    widget_arc(g, kb_x(g), KB_H_SMALL + 1, k0, k1);
-    gfx_blit(g, &SPRITE_BANK, 0, 17);
-    gfx_text(g, SOUND_X, 13, "Sound");
-    if (st->msg_value) {
-        char text[8];
-        char *end = put_int(put_str(put_int(text, st->msg_value, false), "/"),
-                            st->sound_count, false);
-        gfx_text(g, g->width - (int)(end - text) * 8, 13, text);
-    }
-    gfx_text_ink(g, SOUND_X, 23, st->msg_value ? st->sound : "Synth's own", 1, 1);
-}
-
 // Battery page (F'): the voltage, the battery type and a bar for the charge,
 // or "External power" when running from USB or another supply
 static void config_battery(gfx_t *g, const ui_state_t *st) {
@@ -281,29 +262,78 @@ static void config_bootsel(gfx_t *g, const ui_state_t *st) {
     gfx_text_spaced(g, x + 3 * FLASH_ADVANCE + 3, y, "FLASH", 2, FLASH_ADVANCE);
 }
 
-// "Octave: n", the number sliding when it changes
+// Plugged into a computer: what happened to SETTINGS.TXT, large, and what
+// to do next
+static void usb_screen(gfx_t *g, const ui_state_t *st) {
+    static const char *const TITLES[] = {
+        [UI_USB_CONNECTED] = "CONNECTED",
+        [UI_USB_SAVED] = "SAVED",
+        [UI_USB_ERROR] = "NOT SAVED",
+        [UI_USB_FIRMWARE] = "FIRMWARE",
+    };
+    char hint[20];
+    if (st->usb == UI_USB_CONNECTED) {
+        put_str(hint, "Edit SETTINGS.TXT");
+    } else if (st->usb == UI_USB_SAVED) {
+        put_str(hint, "Unplug to apply");
+    } else if (st->usb == UI_USB_FIRMWARE) {
+        put_str(hint, "Hold both octaves");
+    } else if (st->usb_line) {
+        put_int(put_str(hint, "Fix line "), st->usb_line, false);
+    } else {
+        put_str(hint, "No SETTINGS.TXT");
+    }
+    const char *title = TITLES[st->usb];
+    int w = gfx_text_ink(NULL, 0, 0, title, 2, 2);
+    gfx_text_ink(g, (g->width - w) / 2, 2, title, 2, 2);
+    w = gfx_text_ink(NULL, 0, 0, hint, 1, 1);
+    gfx_text_ink(g, (g->width - w) / 2, 22, hint, 1, 1);
+}
+
+// Transposed: the key C plays underlined below the keyboard, between it
+// and the text
+static void transpose_key(gfx_t *g, const ui_state_t *st) {
+    int key = st->transpose > 0 ? st->transpose : 12 + st->transpose;
+    int x = widget_key_x(kb_x(g), key);
+    gfx_fill(g, x + 1, KB_H + 1, widget_key_width(key) - 2, 1, true);
+}
+
+// "Octave: n", the number sliding when it changes; "Oct n Tr+2" when
+// transposed with display.transpose = number
 static void octave_line(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t now) {
     int y = TEXT_Y + 9;
-    gfx_text(g, 0, y, "Octave: ");
+    bool number = st->transpose && st->transpose_number;
+    int x = number ? 5 * 8 : 9 * 8;
+    gfx_text(g, 0, y, number ? "Oct " : "Octave: ");
     if (a) {
-        slide_number(g, 9 * 8, y, 1, st->octave, a->octave_from, false, now - a->octave_at);
+        slide_number(g, x, y, 1, st->octave, a->octave_from, false, now - a->octave_at);
     } else {
-        slide_number(g, 9 * 8, y, 1, st->octave, st->octave, false, 0);
+        slide_number(g, x, y, 1, st->octave, st->octave, false, 0);
+    }
+    if (number) {
+        char text[8];
+        put_int(put_str(text, "Tr"), st->transpose, true);
+        gfx_text(g, x + 4, y, text);    // clear of HOLD even at -12
     }
 }
 
 static void screen(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t now) {
     char line[24];
 
+    // From config mode or the USB screen
+    if (st->msg == CONFIG_MSG_BOOTSEL) {
+        config_bootsel(g, st);
+        return;
+    }
+    if (st->usb) {
+        usb_screen(g, st);
+        return;
+    }
     if (st->config) {
         if (st->msg == CONFIG_MSG_TITLE) {
             config_map(g, st, a, now);
-        } else if (st->msg == CONFIG_MSG_BOOTSEL) {
-            config_bootsel(g, st);
         } else if (st->msg == CONFIG_MSG_BATTERY) {
             config_battery(g, st);
-        } else if (st->msg == CONFIG_MSG_SOUND) {
-            config_sound(g, st);
         } else {
             config_value(g, st, a, now);
         }
@@ -313,6 +343,9 @@ static void screen(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t 
     // The chord's root stands out from its other notes, also on hold
     uint32_t root = st->root >= 0 ? 1u << st->root : 0;
     widget_keyboard(g, kb_x(g), 0, KB_H, st->keys, st->marks, root);
+    if (st->transpose && !st->transpose_number) {
+        transpose_key(g, st);
+    }
 
     // Battery in the bottom right corner, inside the hold border; the "!"
     // doesn't blink here, so playing doesn't keep frames coming

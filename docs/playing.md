@@ -7,7 +7,16 @@ screen dims after a minute and turns off after five, and after ten the
 pedalboard goes into deep sleep (see `display.dim_s`, `display.off_s` and
 `power.sleep_s`); any pedal or button wakes it and plays as usual. With
 `power.battery` set, the charge shows in the bottom right corner, with `!`
-when nearly empty, or a lightning bolt on USB power.
+when nearly empty, or a lightning bolt on USB power. Plugged into a
+computer it doesn't play: it shows `CONNECTED` while its
+[settings](configuration.md) can be edited; only both octave buttons
+held work, for [updates](setup-guide.md#2-install).
+
+When transposed (B/C' in config mode), the key that C plays is underlined
+below the keyboard: a line under D means +2. With
+`display.transpose = number` the bottom line shows `Oct 3 Tr+2` instead.
+
+![Transposed by −5: G underlined, or Tr-5](images/screen-transpose.png)
 
 ## Normal mode
 
@@ -68,25 +77,16 @@ hold on or off. The screen shows the scale, e.g. `D Dorian`.
 | C / D | Screen brightness, `Contrast` (0–16) |
 | E / F | Velocity (1–127) |
 | E + F held | [Expression pedal](#expression-pedal) on or off |
-| G / A | [Sound](#sounds): the synth's own, or one from the list |
-| B / C' | Transpose, `Transp.` (−12 to +12) |
+| G / A | MIDI channel (1–16), to match the synth |
+| B / C' | [Transpose](#playing), `Transp.` (−12 to +12) |
 | D' / E' | Debounce, ms (0–50): raise it if pedals play twice or notes sound on their own |
 | F' | Battery voltage, type and charge, or `External power` (with `power.battery` set) |
 | G' held | USB flash mode, to install new firmware |
 
-The left pedal of each pair turns the setting down, the right one up; hold
-to keep changing. A tap on G', or 3 seconds without touching anything, goes
-back to the map above. From the map, a tap on G' or any other pedal leaves
-config mode and saves.
-
-## Sounds
-
-By default the pedalboard leaves the sound to the synth: choose it there.
-G and A in config mode step through the list in
-[`piedalera.ini`](configuration.md#sounds) instead; each sound is sent to
-the synth as soon as it shows, and again at power-up. Going back to
-`Synth's own` sends nothing, so the synth keeps the last sound until it is
-changed there.
+A first tap shows a setting's value without changing it. Then the left pedal
+of each pair turns it down, the right one up; hold to keep changing. A tap
+on G', or 3 seconds without touching anything, goes back to the map above.
+From the map, a tap on G' or any other pedal leaves config mode and saves.
 
 ## Expression pedal
 
