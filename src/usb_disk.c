@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "ui.h"
 #include "usb_disk.h"
 
 // Boot sector, one FAT, the root directory, then one sector per cluster
@@ -135,4 +136,29 @@ int usb_disk_settings(const uint8_t disk[USB_DISK_SIZE], settings_t *out) {
         return bad;
     }
     return -1;
+}
+
+void usb_disk_open(uint8_t disk[USB_DISK_SIZE], usb_edits_t *e, const settings_t *s) {
+    usb_disk_build(disk, s);
+    e->current = *s;
+    e->changed = false;
+    e->status = UI_USB_CONNECTED;
+    e->line = 0;
+}
+
+bool usb_disk_check(const uint8_t disk[USB_DISK_SIZE], usb_edits_t *e) {
+    static settings_t s;
+    int line = usb_disk_settings(disk, &s);
+    if (line) {
+        e->status = UI_USB_ERROR;
+        e->line = line < 0 ? 0 : line;
+        return false;
+    }
+    bool differs = memcmp(&s, &e->current, sizeof(s)) != 0;
+    if (differs) {
+        e->current = s;
+        e->changed = true;
+    }
+    e->status = e->changed ? UI_USB_SAVED : UI_USB_CONNECTED;
+    return differs;
 }

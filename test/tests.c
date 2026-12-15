@@ -1208,6 +1208,41 @@ static void test_usb_disk(void) {
     CHECK(usb_disk_settings(disk, &back) == -1);
 }
 
+// A computer's own files and dates written on mounting are no edit; only
+// a change to the settings is stored, and a bad line until it is fixed
+static void test_usb_edits(void) {
+    settings_t s;
+    usb_edits_t e;
+    settings_defaults(&s);
+    usb_disk_open(disk, &e, &s);
+    CHECK(e.status == UI_USB_CONNECTED && !e.changed);
+
+    uint8_t *root = disk + 2 * USB_DISK_SECTOR;
+    memcpy(root + 64, ".FSEVEN    ", 11);        // a folder, as macOS adds
+    root[64 + 11] = 0x10;
+    root[64 + 26] = 20;
+    memcpy(root + 96, "_SETTI~1TXT", 11);        // its ._ file
+    root[96 + 11] = 0x20;
+    disk[USB_DISK_SECTOR + 30] = 0xFF;           // their clusters in the FAT
+    root[32 + 18] = 0x21;                        // and SETTINGS.TXT's access date
+    CHECK(!usb_disk_check(disk, &e));
+    CHECK(e.status == UI_USB_CONNECTED && !e.changed);
+
+    uint32_t *size;
+    char *text = disk_file(&size);
+    char *channel = strstr(text, "midi.channel = 1");
+    channel[15] = '3';
+    CHECK(usb_disk_check(disk, &e) && e.current.midi_channel == 3);
+    CHECK(e.status == UI_USB_SAVED && e.changed);
+    CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_SAVED);   // written again
+
+    channel[15] = 'x';
+    CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_ERROR && e.line > 1);
+    CHECK(e.current.midi_channel == 3);
+    channel[15] = '3';
+    CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_SAVED);
+}
+
 int main(void) {
     test_settings();
     test_debounce();
@@ -1223,6 +1258,7 @@ int main(void) {
     test_expression();
     test_ui();
     test_usb_disk();
+    test_usb_edits();
     test_splash();
     if (failures) {
         printf("%d failure(s)\n", failures);

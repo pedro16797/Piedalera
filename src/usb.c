@@ -16,6 +16,7 @@
 static uint8_t disk[USB_DISK_SIZE];
 static volatile bool opened;
 static volatile bool host;
+static usb_edits_t edits;
 static volatile uint8_t status;
 static volatile int bad_line;
 static volatile bool saved;
@@ -142,19 +143,16 @@ int32_t tud_msc_scsi_cb(uint8_t lun, const uint8_t scsi_cmd[16], void *buffer,
     return -1;
 }
 
-// Checks SETTINGS.TXT and saves it if every line is valid
+// Checks SETTINGS.TXT and stores it if every line is valid and the
+// settings changed
 static void check(void) {
-    static settings_t s;
-    int line;
     written = false;
-    line = usb_disk_settings(disk, &s);
-    if (line == 0) {
-        saved |= settings_save(&s);
-        status = UI_USB_SAVED;
-    } else {
-        bad_line = line < 0 ? 0 : line;
-        status = UI_USB_ERROR;
+    if (usb_disk_check(disk, &edits)) {
+        settings_save(&edits.current);
     }
+    bad_line = edits.line;
+    saved = edits.changed;
+    status = edits.status;
 }
 
 // Ejected: whatever was written last counts
@@ -183,10 +181,10 @@ void usb_poll(uint32_t now) {
 }
 
 void usb_open(const settings_t *s) {
-    usb_disk_build(disk, s);
+    usb_disk_open(disk, &edits, s);
     written = false;
     saved = false;
-    status = UI_USB_CONNECTED;
+    status = edits.status;
     opened = true;
 }
 
