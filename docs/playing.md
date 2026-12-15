@@ -10,7 +10,7 @@ pedalboard goes into deep sleep (see `display.dim_s`, `display.off_s` and
 when nearly empty, or a lightning bolt on USB power. Plugged into a
 computer it doesn't play: it shows `CONNECTED` while its
 [settings](configuration.md) can be edited; only both octave buttons
-held work, for [updates](setup-guide.md#3b-updating).
+held work, for [updates](setup-guide.md#2-install).
 
 When transposed (B/C' in config mode), the key that C plays is underlined
 below the keyboard: a line under D means +2. With

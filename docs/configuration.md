@@ -1,29 +1,25 @@
 # Configuration
 
-Settings are plain text. To change them, plug the pedalboard into a
-computer with a USB data cable:
+Settings are plain text. Plug the pedalboard into a computer, with the
+power supply on:
 
-1. The screen shows `CONNECTED` and a drive called **PIEDALERA** appears,
-   with `SETTINGS.TXT` on it. The pedalboard doesn't play meanwhile.
+1. The screen shows `CONNECTED` and a drive called **PIEDALERA** appears.
+   The pedalboard doesn't play meanwhile.
 2. Open `SETTINGS.TXT` in a plain text editor (Notepad, TextEdit), change
    the values after the `=` signs and save.
-3. The screen shows `SAVED`, or `NOT SAVED` with the line to fix: an
-   unknown key, a value out of range, or a line that is neither a setting,
-   a `#` comment nor blank. The file isn't saved until every line is right.
+3. The screen shows `SAVED`, or `NOT SAVED` with the line to fix. Nothing
+   is saved until every line is right.
 
    ![CONNECTED, NOT SAVED, SAVED](images/screen-usb.png)
-4. Unplug the pedalboard (eject the drive first). It restarts with the new
-   settings.
+4. Unplug the pedalboard. It restarts with the new settings.
 
-The file always holds the current settings, including what was changed on
-the pedalboard (config mode, octave, chord or mode). Firmware updates keep
-them. The screen needs the power supply connected, as it doesn't run from
-the Pico's USB.
+The file always holds the current settings, including changes made on the
+pedalboard. Updates keep them.
 
 ### Settings file to install
 
-For a first install, or to reset everything, settings can also be installed
-like firmware (see the [setup guide](setup-guide.md)). Edit
+To reset everything, settings can also be installed like firmware (see
+the [setup guide](setup-guide.md)). Edit
 [`config/piedalera.ini`](../config/piedalera.ini) and convert it:
 
 ```sh
