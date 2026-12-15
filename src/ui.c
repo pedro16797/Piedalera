@@ -269,12 +269,15 @@ static void usb_screen(gfx_t *g, const ui_state_t *st) {
         [UI_USB_CONNECTED] = "CONNECTED",
         [UI_USB_SAVED] = "SAVED",
         [UI_USB_ERROR] = "NOT SAVED",
+        [UI_USB_FIRMWARE] = "FIRMWARE",
     };
     char hint[20];
     if (st->usb == UI_USB_CONNECTED) {
         put_str(hint, "Edit SETTINGS.TXT");
     } else if (st->usb == UI_USB_SAVED) {
         put_str(hint, "Unplug to apply");
+    } else if (st->usb == UI_USB_FIRMWARE) {
+        put_str(hint, "Hold G' to install");
     } else if (st->usb_line) {
         put_int(put_str(hint, "Fix line "), st->usb_line, false);
     } else {
@@ -317,6 +320,11 @@ static void octave_line(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint
 static void screen(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t now) {
     char line[24];
 
+    // From config mode or the USB screen
+    if (st->msg == CONFIG_MSG_BOOTSEL) {
+        config_bootsel(g, st);
+        return;
+    }
     if (st->usb) {
         usb_screen(g, st);
         return;
@@ -324,8 +332,6 @@ static void screen(gfx_t *g, const ui_state_t *st, const ui_anim_t *a, uint32_t 
     if (st->config) {
         if (st->msg == CONFIG_MSG_TITLE) {
             config_map(g, st, a, now);
-        } else if (st->msg == CONFIG_MSG_BOOTSEL) {
-            config_bootsel(g, st);
         } else if (st->msg == CONFIG_MSG_BATTERY) {
             config_battery(g, st);
         } else {

@@ -91,7 +91,8 @@ the drawing modules also run in the display preview (`tools/preview`).
   200 ms, and saves the settings then; at 1 s core 0 waits for any further
   save and for the full-border frame, then calls `reset_usb_boot()`.
 - **USB drive:** once a computer mounts it (not a charger, and not while
-  suspended), core 0 silences the synth, ignores inputs, doesn't sleep and
+  suspended), core 0 silences the synth, ignores inputs but for the G'
+  hold to USB flash mode, doesn't sleep and
   saves pending settings; core 1 then reads them back from flash into a
   64 KB FAT12 volume and reports the medium ready. 500 ms after the last
   write, or on eject, it finds `SETTINGS.TXT` through the root directory
@@ -99,7 +100,8 @@ the drawing modules also run in the display preview (`tools/preview`).
   and the settings differ from those stored, so a computer's own files and
   dates count for nothing. When the computer lets go, a saved edit restarts
   the Pico by the watchdog; otherwise playing resumes. The screen stays
-  lit meanwhile. USB IDs are pid.codes test ones for now.
+  lit meanwhile. A UF2 block written to it shows `FIRMWARE`, pointing to
+  USB flash mode. USB IDs are pid.codes test ones for now.
 - **Saving** happens after config mode or 5 s after the last octave,
   chord or scale mode switch or pedal travel change, and only when the text differs from what is stored.
 - **Transitions:** core 1 compares each snapshot with the previous one:

@@ -240,10 +240,13 @@ static void save_and_wait(void) {
 }
 
 // Save the settings (already done while USB FLASH showed, unless they changed
-// since), let the screen show the full border, then reboot into the USB
-// bootloader so new firmware can be copied onto the drive
+// since; from the USB screen, before the drive opened and by its edits), let
+// the screen show the full border, then reboot into the USB bootloader so
+// new firmware can be copied onto the drive
 static void reboot_to_bootsel(void) {
-    save_and_wait();
+    if (!disk_wanted) {
+        save_and_wait();
+    }
     absolute_time_t timeout = make_timeout_time_ms(BOOTSEL_SHOW_WAIT_MS);
     while (!ui_up_to_date() && !time_reached(timeout)) {
         tight_loop_contents();

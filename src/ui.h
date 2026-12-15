@@ -12,6 +12,7 @@ typedef enum {
     UI_USB_CONNECTED,
     UI_USB_SAVED,       // the edited file, to apply when unplugged
     UI_USB_ERROR,       // not saved: a bad line, or the file is missing
+    UI_USB_FIRMWARE,    // a UF2 copied onto the drive, meant for USB flash mode
 } ui_usb_t;
 
 // Snapshot of what the display shows, published by core 0

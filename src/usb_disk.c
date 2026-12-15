@@ -138,6 +138,12 @@ int usb_disk_settings(const uint8_t disk[USB_DISK_SIZE], settings_t *out) {
     return -1;
 }
 
+bool usb_disk_uf2(const uint8_t *block, uint32_t size) {
+    // The UF2 start magic numbers, little endian
+    static const uint8_t MAGIC[8] = { 'U', 'F', '2', '\n', 0x57, 0x51, 0x5D, 0x9E };
+    return size >= sizeof(MAGIC) && memcmp(block, MAGIC, sizeof(MAGIC)) == 0;
+}
+
 void usb_disk_open(uint8_t disk[USB_DISK_SIZE], usb_edits_t *e, const settings_t *s) {
     usb_disk_build(disk, s);
     e->current = *s;

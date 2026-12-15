@@ -111,10 +111,14 @@ static void transpose(ui_state_t *st, uint32_t t) {
     st->transpose_number = t >= 1500;
 }
 
-// Plugged into a computer: connected, a bad line, then saved
+// Plugged into a computer: connected, a bad line, saved, then a UF2
+// copied onto the drive
 static void usb(ui_state_t *st, uint32_t t) {
+    static const uint8_t STATES[] = {
+        UI_USB_CONNECTED, UI_USB_ERROR, UI_USB_SAVED, UI_USB_FIRMWARE,
+    };
     base(st);
-    st->usb = t < 1000 ? UI_USB_CONNECTED : t < 2000 ? UI_USB_ERROR : UI_USB_SAVED;
+    st->usb = STATES[t / 1000 % 4];
     st->usb_line = 12;
 }
 
@@ -319,7 +323,7 @@ static const scene_t SCENES[] = {
     { "transpose",         3000, 2,  transpose, NULL },
     { "playing-battery",   3000, 2,  playing_battery, NULL },
     { "playing-usb",       1000, 2,  playing_usb, NULL },
-    { "usb",               3000, 1,  usb, NULL },
+    { "usb",               4000, 1,  usb, NULL },
     { "config",            0,    0,  config_title, NULL },
     { "config-battery",    4000, 5,  config_battery, NULL },
     { "config-battery-page", 0,  0,  config_battery_page, NULL },

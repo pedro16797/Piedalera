@@ -26,6 +26,9 @@ static bool vbus;           // USB plugged in, where the board can tell
 static bool expression_on;  // readings coming in since it was enabled
 static uint8_t usb;         // ui_usb_t
 static int usb_line;
+static bool flash_held;     // G' held on the USB screen
+static bool flash_shown;    // and USB FLASH showing
+static uint32_t flash_at;
 static bool switching;      // H held towards switching chord and scale mode
 static uint32_t switch_at;
 
@@ -46,6 +49,7 @@ void app_init(settings_t *s) {
     expression_on = false;
     switching = false;
     usb = UI_USB_NONE;
+    flash_held = flash_shown = false;
     save_pending = false;
     notes_init(s->midi_channel - 1);
     notes_panic();
@@ -78,16 +82,38 @@ static void expression_off(void) {
     }
 }
 
+// On the USB screen only G' works: held, it leads to USB flash mode as in
+// config mode, so firmware can be updated while plugged in
+static void usb_flash_hold(const input_state_t *in, uint32_t now) {
+    if (in->down & INPUT_BIT(KEY_BOOTSEL)) {
+        flash_held = true;
+        flash_at = now;
+    }
+    if (!(in->pressed & INPUT_BIT(KEY_BOOTSEL))) {
+        flash_held = false;
+    }
+    flash_shown = flash_held && now - flash_at >= BOOTSEL_SHOW_MS;
+    if (flash_shown) {
+        progress = hold_progress(now - flash_at - BOOTSEL_SHOW_MS,
+                                 BOOTSEL_HOLD_MS - BOOTSEL_SHOW_MS);
+        bootsel = now - flash_at >= BOOTSEL_HOLD_MS;
+    }
+}
+
 void app_update(const input_state_t *in, uint32_t now) {
     pressed = in->pressed;
     expression_off();
     if (in->pressed || in->up) {
         input_at = now;
     }
-    if (bootsel || usb) {
+    if (bootsel) {
         return;
     }
     progress = 0;
+    if (usb) {
+        usb_flash_hold(in, now);
+        return;
+    }
     if (config) {
         config_result_t result = config_mode_update(in, now);
         if (result != CONFIG_EXIT) {
@@ -185,6 +211,9 @@ void app_ui_state(ui_state_t *out) {
     out->progress = progress;
     out->usb = usb;
     out->usb_line = usb_line;
+    if (flash_shown) {
+        out->msg = CONFIG_MSG_BOOTSEL;
+    }
     out->transpose = settings->midi_transpose;
     out->transpose_number = settings->display_transpose;
     out->expression = settings->expression_enabled;
@@ -212,6 +241,10 @@ void app_usb(uint8_t state, int line) {
         notes_panic();
         config = false;
         progress = 0;
+        save_pending = false;   // saved before the drive opens
+    }
+    if (!state) {
+        flash_held = flash_shown = false;
     }
     usb = state;
     usb_line = line;

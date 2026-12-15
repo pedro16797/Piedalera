@@ -628,9 +628,25 @@ static void test_usb(void) {
     app_usb(UI_USB_ERROR, 7);
     app_ui_state(&ui);
     CHECK(ui.usb == UI_USB_ERROR && ui.usb_line == 7 && !ui.config && ui.progress == 0);
+
+    // But G' held still leads to USB flash mode, a tap doesn't
+    tick(INPUT_BIT(KEY_BOOTSEL), 1300);
+    tick(0, 1350);
+    tick(INPUT_BIT(KEY_BOOTSEL), 1400);
+    tick(INPUT_BIT(KEY_BOOTSEL), 1500);
+    app_ui_state(&ui);
+    CHECK(ui.usb && ui.msg != CONFIG_MSG_BOOTSEL && !app_bootsel());
+    tick(INPUT_BIT(KEY_BOOTSEL), 2000);
+    app_ui_state(&ui);
+    CHECK(ui.msg == CONFIG_MSG_BOOTSEL && ui.progress == 127 && !app_bootsel());
+    tick(INPUT_BIT(KEY_BOOTSEL), 2400);
+    CHECK(app_bootsel());
+    app_init(&s);
+    app_usb(UI_USB_CONNECTED, 0);
+    clear_sent();
     app_usb(UI_USB_NONE, 0);
-    tick(0, 1300);
-    tick(INPUT_BIT(4), 1400);
+    tick(0, 2500);
+    tick(INPUT_BIT(4), 2600);
     EXPECT("on 52 95");
     app_ui_state(&ui);
     CHECK(ui.usb == UI_USB_NONE && !ui.config);
@@ -1241,6 +1257,10 @@ static void test_usb_edits(void) {
     CHECK(e.current.midi_channel == 3);
     channel[15] = '3';
     CHECK(!usb_disk_check(disk, &e) && e.status == UI_USB_SAVED);
+
+    static const uint8_t UF2[] = { 'U', 'F', '2', '\n', 0x57, 0x51, 0x5D, 0x9E, 0, 0 };
+    CHECK(usb_disk_uf2(UF2, sizeof(UF2)) && !usb_disk_uf2(UF2, 7));
+    CHECK(!usb_disk_uf2(disk, USB_DISK_SECTOR));
 }
 
 int main(void) {

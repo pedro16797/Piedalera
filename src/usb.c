@@ -20,6 +20,7 @@ static usb_edits_t edits;
 static volatile uint8_t status;
 static volatile int bad_line;
 static volatile bool saved;
+static volatile bool firmware;
 static bool written;
 static uint32_t written_at;
 
@@ -125,6 +126,10 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void *buff
 int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t *buffer,
                            uint32_t size) {
     (void)lun;
+    // Too big to fit, so caught before it is turned down
+    if (opened && offset == 0 && usb_disk_uf2(buffer, size)) {
+        firmware = true;
+    }
     int32_t n = transfer(lba, offset, size);
     if (n > 0) {
         memcpy(disk + lba * USB_DISK_SECTOR + offset, buffer, n);
@@ -184,6 +189,7 @@ void usb_open(const settings_t *s) {
     usb_disk_open(disk, &edits, s);
     written = false;
     saved = false;
+    firmware = false;
     status = edits.status;
     opened = true;
 }
@@ -199,5 +205,5 @@ bool usb_host(void) {
 uint8_t usb_status(int *line, bool *was_saved) {
     *line = bad_line;
     *was_saved = saved;
-    return status;
+    return firmware ? UI_USB_FIRMWARE : status;
 }

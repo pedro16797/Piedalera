@@ -31,6 +31,9 @@ typedef struct {
 // The volume with these settings, and nothing edited yet
 void usb_disk_open(uint8_t disk[USB_DISK_SIZE], usb_edits_t *e, const settings_t *s);
 
+// Whether a written block is from a UF2 file, i.e. firmware
+bool usb_disk_uf2(const uint8_t *block, uint32_t size);
+
 // After the computer wrote to the drive: true if e->current changed and
 // should be stored. Writes that leave the settings as they are (a
 // computer's own files, dates, comments) change nothing.
